@@ -80,19 +80,16 @@ function DashboardLayoutInner({ children }: { children: ReactNode }) {
 
       <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-header">
-          <div style={{ 
-            width: 38, 
-            height: 38, 
-            background: isManager ? 'linear-gradient(135deg, #7c3aed, #4c1d95)' : 'linear-gradient(135deg, var(--primary), var(--primary-dark))', 
-            borderRadius: 10, 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            color: 'white', 
-            fontWeight: 800,
-            fontSize: '1.25rem',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
-          }}>C</div>
+          <img
+            src="/cff-logo.png"
+            alt="Chakalmua Friends Federation Logo"
+            style={{
+              width: 42,
+              height: 42,
+              objectFit: 'contain',
+              flexShrink: 0
+            }}
+          />
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '1rem', lineHeight: 1.2 }}>CFF Panel</span>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>{isManager ? 'Manager Dashboard' : 'Administrator'}</span>

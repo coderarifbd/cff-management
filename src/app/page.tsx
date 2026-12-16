@@ -543,12 +543,12 @@ export default function LoginPage() {
         @media (min-width: 900px) { .login-brand { display: flex; } }
 
         .brand-logo-wrap {
-          width: 88px; height: 88px;
-          border-radius: 24px;
-          background: linear-gradient(135deg, #15803d, #22c55e);
+          width: 124px; height: 124px;
+          border-radius: 50%;
+          background: transparent;
           display: flex; align-items: center; justify-content: center;
-          margin-bottom: 2rem;
-          box-shadow: 0 0 0 8px rgba(21,128,61,0.18), 0 20px 40px rgba(21,128,61,0.35);
+          margin-bottom: 1.5rem;
+          filter: drop-shadow(0 12px 28px rgba(16, 185, 129, 0.22));
           animation: logoPop 0.7s cubic-bezier(.34,1.56,.64,1) both;
         }
         @keyframes logoPop {
@@ -635,14 +635,14 @@ export default function LoginPage() {
           margin-bottom: 2rem;
         }
         .mobile-brand-icon {
-          width: 60px; height: 60px;
-          border-radius: 16px;
-          background: linear-gradient(135deg, #15803d, #22c55e);
+          width: 76px; height: 76px;
+          border-radius: 50%;
+          background: transparent;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          margin-bottom: 0.85rem;
-          box-shadow: 0 8px 24px rgba(21,128,61,0.4);
+          margin-bottom: 0.75rem;
+          filter: drop-shadow(0 8px 20px rgba(16, 185, 129, 0.22));
         }
         @media (min-width: 900px) { .mobile-brand { display: none; } }
 
@@ -813,12 +813,11 @@ export default function LoginPage() {
         {/* ── Left Brand Panel ── */}
         <div className="login-brand">
           <div className="brand-logo-wrap">
-            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
+            <img
+              src="/cff-logo.png"
+              alt="Chakalmua Friends Federation Logo"
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
           </div>
 
           <h1 className="brand-title">
@@ -852,12 +851,11 @@ export default function LoginPage() {
             {/* Mobile-only brand mark */}
             <div className="mobile-brand">
               <div className="mobile-brand-icon">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                  <circle cx="9" cy="7" r="4"/>
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                </svg>
+                <img
+                  src="/cff-logo.png"
+                  alt="Chakalmua Friends Federation Logo"
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
               </div>
               <div style={{ color: '#fff', fontWeight: 700, fontSize: '1rem' }}>Chakalmua Friends Federation</div>
             </div>

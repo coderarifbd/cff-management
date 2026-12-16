@@ -30,6 +30,16 @@ export async function GET(request: Request) {
       const investments = await prisma.investment.findMany({
         where: { date: { gte: startDate, lte: endDate } }
       });
+      const returnedInvestments = await prisma.investment.findMany({
+        where: {
+          refund: { gt: 0 },
+          OR: [
+            { closeDate: { gte: startDate, lte: endDate } },
+            { closeDate: null, updatedAt: { gte: startDate, lte: endDate } }
+          ]
+        },
+        orderBy: { closeDate: 'desc' }
+      });
       const profits = await prisma.investmentProfit.findMany({
         where: { date: { gte: startDate, lte: endDate } },
         include: { investment: true }
@@ -39,7 +49,7 @@ export async function GET(request: Request) {
         where: { date: { gte: startDate, lte: endDate } }
       });
 
-      return NextResponse.json({ payments, expenses, investments, profits, incomes });
+      return NextResponse.json({ payments, expenses, investments, returnedInvestments, profits, incomes });
     }
 
     if (type === 'annual') {
@@ -56,6 +66,16 @@ export async function GET(request: Request) {
       const investments = await prisma.investment.findMany({
         where: { date: { gte: startDate, lte: endDate } }
       });
+      const returnedInvestments = await prisma.investment.findMany({
+        where: {
+          refund: { gt: 0 },
+          OR: [
+            { closeDate: { gte: startDate, lte: endDate } },
+            { closeDate: null, updatedAt: { gte: startDate, lte: endDate } }
+          ]
+        },
+        orderBy: { closeDate: 'desc' }
+      });
       const profits = await prisma.investmentProfit.findMany({
         where: { date: { gte: startDate, lte: endDate } },
         include: { investment: true }
@@ -64,7 +84,7 @@ export async function GET(request: Request) {
         where: { date: { gte: startDate, lte: endDate } }
       });
 
-      return NextResponse.json({ payments, expenses, investments, profits, incomes });
+      return NextResponse.json({ payments, expenses, investments, returnedInvestments, profits, incomes });
     }
 
     return NextResponse.json({ error: 'Invalid report type' }, { status: 400 });
