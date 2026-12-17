@@ -26,7 +26,7 @@ export default function ReportsPage() {
 
   const [monthlyMonth, setMonthlyMonth] = useState(currentMonth);
   const [monthlyYear, setMonthlyYear] = useState(currentYear);
-  const [annualYear, setAnnualYear] = useState(currentYear);
+  const [annualYear, setAnnualYear] = useState<number | 'ALL'>(currentYear);
 
   const [loadingType, setLoadingType] = useState('');
   const [minYear, setMinYear] = useState(2019);
@@ -38,7 +38,7 @@ export default function ReportsPage() {
     type: 'monthly' | 'annual';
     refCode: string;
     month: number;
-    year: number;
+    year: number | 'ALL';
   } | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
@@ -142,11 +142,15 @@ export default function ReportsPage() {
       const title =
         type === 'monthly'
           ? `Monthly Statement — ${monthObj?.label} ${monthlyYear}`
-          : `Annual Audit Statement — ${annualYear}`;
+          : annualYear === 'ALL'
+            ? 'All-Time Audit Statement (All Years)'
+            : `Annual Audit Statement — ${annualYear}`;
       const refCode =
         type === 'monthly'
           ? `CFF-${monthlyYear}-${String(monthlyMonth).padStart(2, '0')}`
-          : `CFF-${annualYear}-FY`;
+          : annualYear === 'ALL'
+            ? 'CFF-ALL-YEARS'
+            : `CFF-${annualYear}-FY`;
 
       setPreviewData(data);
       setPreviewTitle(title);
@@ -214,7 +218,9 @@ export default function ReportsPage() {
       const fileTitle =
         type === 'monthly'
           ? `CFF_Monthly_Statement_${monthlyYear}_${String(monthlyMonth).padStart(2, '0')}`
-          : `CFF_Annual_Audit_Statement_${annualYear}`;
+          : annualYear === 'ALL'
+            ? 'CFF_All_Years_Audit_Statement'
+            : `CFF_Annual_Audit_Statement_${annualYear}`;
 
       doc.save(`${fileTitle}.pdf`);
     } catch (err) {
@@ -229,7 +235,12 @@ export default function ReportsPage() {
     setLoadingType(`${type}-excel`);
     try {
       const data = await fetchReportData(type);
-      const title = type === 'monthly' ? `Monthly_Report_${monthlyYear}_${monthlyMonth}` : `Annual_Report_${annualYear}`;
+      const title =
+        type === 'monthly'
+          ? `Monthly_Report_${monthlyYear}_${monthlyMonth}`
+          : annualYear === 'ALL'
+            ? 'All_Years_Report'
+            : `Annual_Report_${annualYear}`;
 
       const wb = XLSX.utils.book_new();
 
@@ -238,6 +249,7 @@ export default function ReportsPage() {
         const paidPayments = data.payments.filter((p: any) => p.isPaid).map((p: any) => ({
           'Member Name': p.user.name,
           'Member ID': p.user.memberNo,
+          ...(type === 'annual' ? { 'Month': months[p.month - 1]?.label || p.month, 'Year': p.year } : {}),
           'Fee Amount': p.amount,
           'Late Fine': p.fine,
           'Total Collected': p.amount + p.fine
@@ -602,8 +614,23 @@ export default function ReportsPage() {
             </p>
 
             {/* Quick shortcuts */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Quick Select:</span>
+              <button
+                type="button"
+                onClick={() => setAnnualYear('ALL')}
+                style={{
+                  fontSize: '0.75rem',
+                  padding: '0.25rem 0.65rem',
+                  borderRadius: '6px',
+                  background: annualYear === 'ALL' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                  color: annualYear === 'ALL' ? '#34d399' : 'var(--text-muted)',
+                  border: annualYear === 'ALL' ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid var(--border)',
+                  cursor: 'pointer'
+                }}
+              >
+                All Years
+              </button>
               <button
                 type="button"
                 onClick={handleSetThisYear}
@@ -639,7 +666,12 @@ export default function ReportsPage() {
             {/* Input */}
             <div style={{ marginBottom: '1.25rem' }}>
               <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Fiscal Year</label>
-              <select className="input" value={annualYear} onChange={e => setAnnualYear(parseInt(e.target.value))}>
+              <select
+                className="input"
+                value={annualYear}
+                onChange={e => setAnnualYear(e.target.value === 'ALL' ? 'ALL' : parseInt(e.target.value))}
+              >
+                <option value="ALL">All Years (সকল বছর)</option>
                 {years.map(y => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>
@@ -848,7 +880,9 @@ export default function ReportsPage() {
                 previewMeta?.refCode ||
                 (activeReportType === 'monthly'
                   ? `CFF-${monthlyYear}-${String(monthlyMonth).padStart(2, '0')}`
-                  : `CFF-${annualYear}-FY`)
+                  : annualYear === 'ALL'
+                    ? 'CFF-ALL-YEARS'
+                    : `CFF-${annualYear}-FY`)
               }
               expandedMember={expandedMember}
               onToggleMember={setExpandedMember}

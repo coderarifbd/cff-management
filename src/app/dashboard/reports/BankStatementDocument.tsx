@@ -7,6 +7,7 @@ export const REPORT_LABELS = {
     orgSubtitle: 'Community Welfare & Mutual Investment Fund',
     monthlyStatement: 'MONTHLY STATEMENT',
     annualStatement: 'ANNUAL AUDIT STATEMENT',
+    allYearsStatement: 'ALL-TIME AUDIT STATEMENT',
     continued: 'Cont.',
     refLabel: 'Ref',
     issuedLabel: 'Issued',
@@ -15,6 +16,9 @@ export const REPORT_LABELS = {
     statementBasisLabel: 'Statement Basis',
     monthlyBasis: 'Monthly Ledger',
     annualBasis: 'Fiscal Year Audit',
+    allYearsBasis: 'All-Time Consolidated Audit',
+    allYearsPeriod: (minY: number, maxY: number) => `All Years (${minY} — ${maxY})`,
+    allYearsPeriodSingle: 'All Years (Consolidated)',
     currencyLabel: 'Currency',
     currencyValue: 'BDT (৳)',
     scopeLabel: 'Reporting Scope',
@@ -38,6 +42,7 @@ export const REPORT_LABELS = {
     noScopeSelected: 'No categories selected in Report Data Scope. Enable at least one category above to populate this statement.',
     secMemberCollections: 'Member Fee Collections',
     secAnnualCollections: 'Monthly Collections Summary',
+    secAllYearsCollections: 'Yearly Collections Summary',
     entries: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`,
     projects: (n: number) => `${n} ${n === 1 ? 'project' : 'projects'}`,
     payouts: (n: number) => `${n} ${n === 1 ? 'payout' : 'payouts'}`,
@@ -115,6 +120,7 @@ export const REPORT_LABELS = {
     orgSubtitle: 'সামাজিক কল্যাণ ও যৌথ বিনিয়োগ তহবিল',
     monthlyStatement: 'মাসিক হিসাব বিবরণী',
     annualStatement: 'বার্ষিক অডিট বিবরণী',
+    allYearsStatement: 'সর্বকালীন অডিট বিবরণী',
     continued: 'চলমান',
     refLabel: 'রেফারেন্স',
     issuedLabel: 'ইস্যু তারিখ',
@@ -123,6 +129,9 @@ export const REPORT_LABELS = {
     statementBasisLabel: 'বিবরণীর ধরন',
     monthlyBasis: 'মাসিক খতিয়ান',
     annualBasis: 'বার্ষিক নিরীক্ষা',
+    allYearsBasis: 'সকল বছরের সমন্বিত নিরীক্ষা',
+    allYearsPeriod: (minY: number, maxY: number) => `সকল বছর (${minY} — ${maxY})`,
+    allYearsPeriodSingle: 'সকল বছর (সমন্বিত)',
     currencyLabel: 'মুদ্রা',
     currencyValue: 'টাকা (৳)',
     scopeLabel: 'প্রতিবেদনের পরিধি',
@@ -146,6 +155,7 @@ export const REPORT_LABELS = {
     noScopeSelected: 'কোনো খাত নির্বাচন করা হয়নি। বিবরণী দেখতে উপরে থেকে কমপক্ষে একটি খাত চালু করুন।',
     secMemberCollections: 'সদস্য চাঁদা আদায়',
     secAnnualCollections: 'মাসভিত্তিক চাঁদা আদায়ের সারসংক্ষেপ',
+    secAllYearsCollections: 'বছরভিত্তিক চাঁদা আদায়ের সারসংক্ষেপ',
     entries: (n: number) => `${n}টি এন্ট্রি`,
     projects: (n: number) => `${n}টি প্রকল্প`,
     payouts: (n: number) => `${n}টি পেমেন্ট`,
@@ -236,7 +246,7 @@ interface BankStatementDocumentProps {
   reportLang: 'en' | 'bn';
   reportType: 'monthly' | 'annual';
   month: number;
-  year: number;
+  year: number | 'ALL';
   refCode: string;
   expandedMember: string | null;
   onToggleMember: (key: string | null) => void;
@@ -382,6 +392,23 @@ export default function BankStatementDocument({
       };
     }).filter(Boolean) as { m: number; idx: number; count: number; totalFee: number; totalFine: number }[];
 
+    const isAllYears = reportType === 'annual' && year === 'ALL';
+
+    const allYearRows = isAllYears
+      ? Object.entries(
+          paidPayments.reduce((acc: any, p: any) => {
+            const y = p.year;
+            if (!acc[y]) acc[y] = { year: y, count: 0, totalFee: 0, totalFine: 0 };
+            acc[y].count += 1;
+            acc[y].totalFee += p.amount;
+            acc[y].totalFine += p.fine;
+            return acc;
+          }, {})
+        )
+          .map(([, v]: [string, any]) => v)
+          .sort((a, b) => a.year - b.year) as { year: number; count: number; totalFee: number; totalFine: number }[]
+      : [];
+
     const activeScopeNames = [
       filters.income && t.microCollections,
       filters.otherIncome && t.microOtherIncome,
@@ -391,11 +418,26 @@ export default function BankStatementDocument({
       filters.profit && t.microProfits,
     ].filter(Boolean) as string[];
 
-    const lastDayOfMonth = new Date(year, month, 0).getDate();
-    const statementPeriod =
-      reportType === 'monthly'
-        ? `01 ${t.monthNames[month - 1]} ${year} — ${String(lastDayOfMonth).padStart(2, '0')} ${t.monthNames[month - 1]} ${year}`
-        : `01 ${t.monthNames[0]} ${year} — 31 ${t.monthNames[11]} ${year}`;
+    const statementPeriod = (() => {
+      if (isAllYears) {
+        const allDatesYears: number[] = [];
+        paidPayments.forEach((p: any) => p.year && allDatesYears.push(p.year));
+        (data.expenses || []).forEach((e: any) => e.date && allDatesYears.push(new Date(e.date).getFullYear()));
+        (data.incomes || []).forEach((i: any) => i.date && allDatesYears.push(new Date(i.date).getFullYear()));
+        (data.investments || []).forEach((i: any) => i.date && allDatesYears.push(new Date(i.date).getFullYear()));
+        (data.profits || []).forEach((p: any) => p.date && allDatesYears.push(new Date(p.date).getFullYear()));
+        const validYears = allDatesYears.filter(y => !isNaN(y) && y > 1900);
+        if (validYears.length > 0) {
+          return t.allYearsPeriod(Math.min(...validYears), Math.max(...validYears));
+        }
+        return t.allYearsPeriodSingle;
+      }
+      const numericYear = typeof year === 'number' ? year : new Date().getFullYear();
+      const lastDayOfMonth = new Date(numericYear, month, 0).getDate();
+      return reportType === 'monthly'
+        ? `01 ${t.monthNames[month - 1]} ${numericYear} — ${String(lastDayOfMonth).padStart(2, '0')} ${t.monthNames[month - 1]} ${numericYear}`
+        : `01 ${t.monthNames[0]} ${numericYear} — 31 ${t.monthNames[11]} ${numericYear}`;
+    })();
 
     return {
       paidPayments,
@@ -416,13 +458,20 @@ export default function BankStatementDocument({
       profitGroups,
       memberGroups,
       annualMonthRows,
+      allYearRows,
+      isAllYears,
       activeScopeNames,
       statementPeriod,
       hasAnyFilter: activeScopeNames.length > 0,
     };
   }, [data, filters, reportLang, reportType, month, year, t]);
 
-  const statementTypeLabel = reportType === 'monthly' ? t.monthlyStatement : t.annualStatement;
+  const statementTypeLabel =
+    reportType === 'monthly'
+      ? t.monthlyStatement
+      : year === 'ALL'
+        ? t.allYearsStatement
+        : t.annualStatement;
 
   // Build ordered document blocks (standalone blocks + splittable tables)
   const blocks: DocBlock[] = useMemo(() => {
@@ -665,6 +714,69 @@ export default function BankStatementDocument({
                   <td colSpan={3} style={{ textTransform: reportLang === 'en' ? 'uppercase' : 'none', fontSize: '0.73rem', letterSpacing: reportLang === 'en' ? '0.05em' : '0' }}>
                     {t.totalCollections}
                   </td>
+                  <td className="num-col">৳ {computed.totalFeeOnly.toLocaleString()}</td>
+                  <td className="num-col" style={{ color: computed.totalFineOnly > 0 ? '#991b1b' : '#64748b' }}>
+                    {computed.totalFineOnly > 0 ? `৳ ${computed.totalFineOnly.toLocaleString()}` : '—'}
+                  </td>
+                  <td className="num-col" style={{ color: '#065f46' }}>৳ {computed.totalCollected.toLocaleString()}</td>
+                </tr>
+              </tfoot>
+            ) : null,
+        });
+      } else if (computed.isAllYears) {
+        const rows = computed.allYearRows.map((row, idx) => ({
+          key: `all-y-${row.year}`,
+          node: (
+            <tr key={row.year} style={{ background: idx % 2 === 1 ? '#fcfcfd' : '#ffffff' }}>
+              <td style={{ fontWeight: 400, color: '#0f172a' }}>{row.year}</td>
+              <td style={{ textAlign: 'center', color: '#64748b' }}>{row.count}</td>
+              <td className="num-col" style={{ color: '#334155' }}>৳ {row.totalFee.toLocaleString()}</td>
+              <td className="num-col" style={{ color: row.totalFine > 0 ? '#991b1b' : '#94a3b8' }}>
+                {row.totalFine > 0 ? `৳ ${row.totalFine.toLocaleString()}` : '—'}
+              </td>
+              <td className="num-col" style={{ fontWeight: 400, color: '#0f172a' }}>
+                ৳ {(row.totalFee + row.totalFine).toLocaleString()}
+              </td>
+            </tr>
+          ),
+        }));
+
+        list.push({
+          kind: 'table',
+          id: 'collections',
+          sectionNo: nextSec(),
+          title: t.secAllYearsCollections,
+          accentColor: '#065f46',
+          countText: t.entries(computed.paidPayments.length),
+          totalText: `৳ ${computed.totalCollected.toLocaleString()}`,
+          totalColor: '#0f172a',
+          thead: (
+            <thead>
+              <tr>
+                <th style={{ textAlign: 'left' }}>{t.colYear}</th>
+                <th style={{ textAlign: 'center', width: '115px' }}>{t.colTransactions}</th>
+                <th className="num-col" style={{ width: '125px' }}>{t.colFees}</th>
+                <th className="num-col" style={{ width: '115px' }}>{t.colFines}</th>
+                <th className="num-col" style={{ width: '130px' }}>{t.colCredit}</th>
+              </tr>
+            </thead>
+          ),
+          rows,
+          emptyRow: (
+            <tr>
+              <td colSpan={5} style={{ textAlign: 'center', padding: '1.25rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                {t.emptyAnnualCollections}
+              </td>
+            </tr>
+          ),
+          tfoot:
+            computed.paidPayments.length > 0 ? (
+              <tfoot>
+                <tr>
+                  <td style={{ textTransform: reportLang === 'en' ? 'uppercase' : 'none', fontSize: '0.73rem', letterSpacing: reportLang === 'en' ? '0.05em' : '0' }}>
+                    {t.totalCollections}
+                  </td>
+                  <td style={{ textAlign: 'center', color: '#475569' }}>{computed.paidPayments.length}</td>
                   <td className="num-col">৳ {computed.totalFeeOnly.toLocaleString()}</td>
                   <td className="num-col" style={{ color: computed.totalFineOnly > 0 ? '#991b1b' : '#64748b' }}>
                     {computed.totalFineOnly > 0 ? `৳ ${computed.totalFineOnly.toLocaleString()}` : '—'}
@@ -1321,7 +1433,7 @@ export default function BankStatementDocument({
         <div>
           <div style={{ fontSize: '0.6rem', fontWeight: 700, color: '#64748b', textTransform: reportLang === 'en' ? 'uppercase' : 'none', letterSpacing: reportLang === 'en' ? '0.07em' : '0' }}>{t.statementBasisLabel}</div>
           <div style={{ fontSize: '0.76rem', fontWeight: 600, color: '#0f172a', marginTop: '0.12rem' }}>
-            {reportType === 'monthly' ? t.monthlyBasis : t.annualBasis}
+            {reportType === 'monthly' ? t.monthlyBasis : year === 'ALL' ? t.allYearsBasis : t.annualBasis}
           </div>
         </div>
         <div>
