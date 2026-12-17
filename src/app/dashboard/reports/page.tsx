@@ -51,6 +51,7 @@ export default function ReportsPage() {
     investReturn: true,
     profit: true,
     income: true,
+    memberMonthly: true,
     otherIncome: true,
     expense: true
   });
@@ -84,6 +85,7 @@ export default function ReportsPage() {
       investReturn: true,
       profit: true,
       income: true,
+      memberMonthly: true,
       otherIncome: true,
       expense: true
     });
@@ -95,6 +97,7 @@ export default function ReportsPage() {
       investReturn: false,
       profit: false,
       income: false,
+      memberMonthly: false,
       otherIncome: false,
       expense: false
     });
@@ -252,10 +255,52 @@ export default function ReportsPage() {
           ...(type === 'annual' ? { 'Month': months[p.month - 1]?.label || p.month, 'Year': p.year } : {}),
           'Fee Amount': p.amount,
           'Late Fine': p.fine,
-          'Total Collected': p.amount + p.fine
+          'Total Collected': p.amount + p.fine,
+          'Notes': p.notes || ''
         }));
         const wsCollections = XLSX.utils.json_to_sheet(paidPayments);
         XLSX.utils.book_append_sheet(wb, wsCollections, 'Member Income');
+      }
+
+      // Member-Wise Monthly Payment Matrix Sheet
+      if (filters.memberMonthly) {
+        const isAllYearsExcel = type === 'annual' && annualYear === 'ALL';
+        const matrixMap = new Map<string, any>();
+        const shortM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        (data.payments || []).forEach((p: any) => {
+          if (!p.user) return;
+          const mKey = p.userId || p.user.id || p.user.memberNo || p.user.name;
+          const rowKey = isAllYearsExcel ? `${p.year}::${mKey}` : String(mKey);
+          if (!matrixMap.has(rowKey)) {
+            const base: any = {
+              'Member Name': p.user.name,
+              'Member ID': p.user.memberNo || '-',
+            };
+            if (isAllYearsExcel) base['Year'] = p.year;
+            shortM.forEach(m => { base[m] = 0; });
+            base['Total'] = 0;
+            base['Notes'] = '';
+            matrixMap.set(rowKey, base);
+          }
+          const row = matrixMap.get(rowKey);
+          if (p.isPaid && p.month >= 1 && p.month <= 12) {
+            const amt = (p.amount || 0) + (p.fine || 0);
+            row[shortM[p.month - 1]] += amt;
+            row['Total'] += amt;
+          }
+          if (p.notes && String(p.notes).trim() && p.month >= 1 && p.month <= 12) {
+            const noteEntry = `[${shortM[p.month - 1]}] ${String(p.notes).trim()}`;
+            row['Notes'] = row['Notes'] ? `${row['Notes']} | ${noteEntry}` : noteEntry;
+          }
+        });
+
+        const matrixRows = Array.from(matrixMap.values()).sort((a, b) => {
+          if (isAllYearsExcel && a['Year'] !== b['Year']) return a['Year'] - b['Year'];
+          return String(a['Member ID']).localeCompare(String(b['Member ID']), undefined, { numeric: true });
+        });
+        const wsMatrix = XLSX.utils.json_to_sheet(matrixRows);
+        XLSX.utils.book_append_sheet(wb, wsMatrix, 'Member Monthly Matrix');
       }
 
       // Other Incomes Sheet
@@ -359,7 +404,7 @@ export default function ReportsPage() {
             <SlidersHorizontal size={16} className="text-primary" />
             <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)' }}>Report Data Scope</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '0.15rem 0.5rem', borderRadius: '12px' }}>
-              {Object.values(filters).filter(Boolean).length} of 6 active
+              {Object.values(filters).filter(Boolean).length} of 7 active
             </span>
           </div>
 
@@ -439,6 +484,7 @@ export default function ReportsPage() {
         <div style={{ display: 'flex', gap: '0.625rem', flexWrap: 'wrap' }}>
           {[
             { key: 'income', label: 'Member Income' },
+            { key: 'memberMonthly', label: 'Member Monthly Payments' },
             { key: 'otherIncome', label: 'Other Income' },
             { key: 'expense', label: 'Expenses' },
             { key: 'invest', label: 'Investments' },

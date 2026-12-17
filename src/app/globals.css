@@ -689,6 +689,33 @@ tr:hover td {
   white-space: nowrap;
 }
 
+.bank-statement table.matrix-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.bank-statement table.matrix-table th {
+  padding: 0.42rem 0.2rem !important;
+  font-size: 0.6rem !important;
+  letter-spacing: 0.02em;
+}
+
+.bank-statement.lang-bn table.matrix-table th {
+  font-size: 0.64rem !important;
+  letter-spacing: 0;
+}
+
+.bank-statement table.matrix-table td {
+  padding: 0.4rem 0.2rem !important;
+  font-size: 0.66rem !important;
+  line-height: 1.25;
+}
+
+.bank-statement table.matrix-table tfoot td {
+  padding: 0.48rem 0.2rem !important;
+  font-size: 0.64rem !important;
+}
+
 @media print {
   @page {
     size: A4 portrait;

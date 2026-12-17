@@ -22,8 +22,8 @@ export const REPORT_LABELS = {
     currencyLabel: 'Currency',
     currencyValue: 'BDT (৳)',
     scopeLabel: 'Reporting Scope',
-    allCategories: 'All Categories (6/6)',
-    ofCategories: (n: number) => `${n} of 6 Categories`,
+    allCategories: 'All Categories (7/7)',
+    ofCategories: (n: number) => `${n} of 7 Categories`,
     totalCredits: 'Total Credits (In)',
     verifiedInflows: 'Verified period inflows',
     totalDebits: 'Total Debits (Out)',
@@ -43,6 +43,15 @@ export const REPORT_LABELS = {
     secMemberCollections: 'Member Fee Collections',
     secAnnualCollections: 'Monthly Collections Summary',
     secAllYearsCollections: 'Yearly Collections Summary',
+    secMemberMonthlyMatrix: 'Member-Wise Monthly Payments (BDT)',
+    secMemberMonthlySingle: 'Member-Wise Payment Details',
+    membersCount: (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`,
+    colMember: 'Member',
+    colTotal: 'Total',
+    colPaidDate: 'Paid Date',
+    noteLabel: 'Note',
+    emptyMemberMatrix: 'No member payments recorded for this statement period.',
+    totalMonthlyMatrix: 'Monthly Total',
     entries: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`,
     projects: (n: number) => `${n} ${n === 1 ? 'project' : 'projects'}`,
     payouts: (n: number) => `${n} ${n === 1 ? 'payout' : 'payouts'}`,
@@ -135,8 +144,8 @@ export const REPORT_LABELS = {
     currencyLabel: 'মুদ্রা',
     currencyValue: 'টাকা (৳)',
     scopeLabel: 'প্রতিবেদনের পরিধি',
-    allCategories: 'সকল খাত (6/6)',
-    ofCategories: (n: number) => `৬টির মধ্যে ${n}টি খাত`,
+    allCategories: 'সকল খাত (7/7)',
+    ofCategories: (n: number) => `৭টির মধ্যে ${n}টি খাত`,
     totalCredits: 'মোট জমা (আয়)',
     verifiedInflows: 'যাচাইকৃত মোট আয়',
     totalDebits: 'মোট খরচ (ব্যয়)',
@@ -156,6 +165,15 @@ export const REPORT_LABELS = {
     secMemberCollections: 'সদস্য চাঁদা আদায়',
     secAnnualCollections: 'মাসভিত্তিক চাঁদা আদায়ের সারসংক্ষেপ',
     secAllYearsCollections: 'বছরভিত্তিক চাঁদা আদায়ের সারসংক্ষেপ',
+    secMemberMonthlyMatrix: 'সদস্যভিত্তিক মাসিক চাঁদা বিবরণী (৳)',
+    secMemberMonthlySingle: 'সদস্যভিত্তিক চাঁদা বিবরণী',
+    membersCount: (n: number) => `${n} জন সদস্য`,
+    colMember: 'সদস্য',
+    colTotal: 'মোট',
+    colPaidDate: 'জমার তারিখ',
+    noteLabel: 'নোট',
+    emptyMemberMatrix: 'এই সময়কালে কোনো সদস্যের পেমেন্ট রেকর্ড নেই।',
+    totalMonthlyMatrix: 'মাসিক মোট',
     entries: (n: number) => `${n}টি এন্ট্রি`,
     projects: (n: number) => `${n}টি প্রকল্প`,
     payouts: (n: number) => `${n}টি পেমেন্ট`,
@@ -236,6 +254,7 @@ export interface ReportFilters {
   investReturn: boolean;
   profit: boolean;
   income: boolean;
+  memberMonthly: boolean;
   otherIncome: boolean;
   expense: boolean;
 }
@@ -262,6 +281,7 @@ interface TableSchedule {
   countText: string;
   totalText: string;
   totalColor: string;
+  tableClassName?: string;
   thead: React.ReactNode;
   rows: { key: string; node: React.ReactNode }[];
   emptyRow: React.ReactNode;
@@ -339,7 +359,7 @@ export default function BankStatementDocument({
     const totalProfits = (data.profits || []).reduce((sum: number, p: any) => sum + p.amount, 0);
 
     let displayTotalIn = 0;
-    if (filters.income) displayTotalIn += totalCollected;
+    if (filters.income || filters.memberMonthly) displayTotalIn += totalCollected;
     if (filters.otherIncome) displayTotalIn += totalOtherIncomes;
     if (filters.profit) displayTotalIn += totalProfits;
 
@@ -351,9 +371,12 @@ export default function BankStatementDocument({
     const profitGroups: any[] = Object.values(
       (data.profits || []).reduce((acc: any, p: any) => {
         const title = p.investment?.title || 'Unknown Project';
-        if (!acc[title]) acc[title] = { title, amount: 0, count: 0 };
+        if (!acc[title]) acc[title] = { title, amount: 0, count: 0, notes: [] as string[] };
         acc[title].amount += p.amount;
         acc[title].count += 1;
+        if (p.note && String(p.note).trim()) {
+          acc[title].notes.push(String(p.note).trim());
+        }
         return acc;
       }, {})
     );
@@ -394,6 +417,64 @@ export default function BankStatementDocument({
 
     const isAllYears = reportType === 'annual' && year === 'ALL';
 
+    // Member-Wise Monthly Payment Matrix (12 months Jan-Dec per Member, or per Member+Year for All Years)
+    const memberMatrixMap = new Map<
+      string,
+      {
+        key: string;
+        name: string;
+        memberNo: string;
+        year: number;
+        months: number[];
+        notes: { month: number; text: string }[];
+        total: number;
+      }
+    >();
+
+    (data.payments || []).forEach((p: any) => {
+      if (!p.user) return;
+      const memberKey = p.userId || p.user?.id || p.user?.memberNo || p.user?.name;
+      const rowKey = isAllYears ? `${p.year}::${memberKey}` : String(memberKey);
+      if (!memberMatrixMap.has(rowKey)) {
+        memberMatrixMap.set(rowKey, {
+          key: rowKey,
+          name: p.user.name || 'Unknown',
+          memberNo: p.user.memberNo || '-',
+          year: p.year,
+          months: Array(12).fill(0),
+          notes: [],
+          total: 0,
+        });
+      }
+      const entry = memberMatrixMap.get(rowKey)!;
+      if (p.isPaid && p.month >= 1 && p.month <= 12) {
+        const paidAmt = (p.amount || 0) + (p.fine || 0);
+        entry.months[p.month - 1] += paidAmt;
+        entry.total += paidAmt;
+      }
+      if (p.notes && String(p.notes).trim() && p.month >= 1 && p.month <= 12) {
+        entry.notes.push({ month: p.month, text: String(p.notes).trim() });
+      }
+    });
+
+    memberMatrixMap.forEach((entry) => {
+      entry.notes.sort((a, b) => a.month - b.month);
+    });
+
+    const memberMatrixRows = Array.from(memberMatrixMap.values()).sort((a, b) => {
+      if (isAllYears && a.year !== b.year) return a.year - b.year;
+      const noCmp = (a.memberNo || '').localeCompare(b.memberNo || '', undefined, { numeric: true });
+      if (noCmp !== 0) return noCmp;
+      return a.name.localeCompare(b.name);
+    });
+
+    const memberMatrixMonthTotals = Array(12).fill(0);
+    memberMatrixRows.forEach((row) => {
+      row.months.forEach((val, i) => {
+        memberMatrixMonthTotals[i] += val;
+      });
+    });
+
     const allYearRows = isAllYears
       ? Object.entries(
           paidPayments.reduce((acc: any, p: any) => {
@@ -411,6 +492,7 @@ export default function BankStatementDocument({
 
     const activeScopeNames = [
       filters.income && t.microCollections,
+      filters.memberMonthly && t.secMemberMonthlySingle,
       filters.otherIncome && t.microOtherIncome,
       filters.expense && t.microExpenses,
       filters.invest && t.capitalDeployed,
@@ -457,6 +539,8 @@ export default function BankStatementDocument({
       netBalance,
       profitGroups,
       memberGroups,
+      memberMatrixRows,
+      memberMatrixMonthTotals,
       annualMonthRows,
       allYearRows,
       isAllYears,
@@ -562,7 +646,7 @@ export default function BankStatementDocument({
               fontSize: '0.7rem',
               color: '#475569'
             }}>
-              {filters.income && (
+              {(filters.income || filters.memberMonthly) && (
                 <span>{t.microCollections}: <strong style={{ color: '#0f172a' }}>৳ {computed.totalCollected.toLocaleString()}</strong></span>
               )}
               {filters.otherIncome && (
@@ -628,6 +712,17 @@ export default function BankStatementDocument({
                       ▶
                     </span>
                     {m.name}
+                    {(() => {
+                      const memNotes = m.payments
+                        .map((p: any) => (p.notes ? String(p.notes).trim() : ''))
+                        .filter(Boolean);
+                      if (memNotes.length === 0) return null;
+                      return (
+                        <div style={{ fontSize: '0.67rem', color: '#64748b', marginTop: '0.15rem', lineHeight: 1.3 }}>
+                          {t.noteLabel}: {memNotes.join(' • ')}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td style={{ color: '#64748b', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.74rem' }}>
                     {m.memberNo}
@@ -845,6 +940,214 @@ export default function BankStatementDocument({
                     {computed.totalFineOnly > 0 ? `৳ ${computed.totalFineOnly.toLocaleString()}` : '—'}
                   </td>
                   <td className="num-col" style={{ color: '#065f46' }}>৳ {computed.totalCollected.toLocaleString()}</td>
+                </tr>
+              </tfoot>
+            ) : null,
+        });
+      }
+    }
+
+    // 2B. Member-Wise Monthly Payment Matrix Schedule
+    if (filters.memberMonthly) {
+      if (reportType === 'monthly') {
+        const sortedMembers = [...computed.memberGroups].sort(([, a], [, b]) => {
+          const noCmp = (a.memberNo || '').localeCompare(b.memberNo || '', undefined, { numeric: true });
+          return noCmp !== 0 ? noCmp : a.name.localeCompare(b.name);
+        });
+        const rows = sortedMembers.map(([key, m], idx) => {
+          const paidDates = m.payments
+            .map((p: any) => (p.paidAt ? formatDate(p.paidAt) : null))
+            .filter(Boolean);
+          const displayPaidDate = paidDates.length > 0 ? paidDates[0] : '—';
+          const memNotes = m.payments
+            .map((p: any) => (p.notes ? String(p.notes).trim() : ''))
+            .filter(Boolean);
+          return {
+            key: `mm-single-${key}`,
+            node: (
+              <tr key={key} style={{ background: idx % 2 === 1 ? '#fcfcfd' : '#ffffff' }}>
+                <td style={{ fontWeight: 400, color: '#0f172a' }}>
+                  <div>{m.name}</div>
+                  {memNotes.length > 0 && (
+                    <div style={{ fontSize: '0.67rem', color: '#64748b', marginTop: '0.15rem', lineHeight: 1.3 }}>
+                      {t.noteLabel}: {memNotes.join(' • ')}
+                    </div>
+                  )}
+                </td>
+                <td style={{ color: '#64748b', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.74rem' }}>
+                  {m.memberNo}
+                </td>
+                <td style={{ color: '#475569' }}>{t.monthNames[month - 1]}</td>
+                <td style={{ color: '#64748b', whiteSpace: 'nowrap' }}>{displayPaidDate}</td>
+                <td className="num-col" style={{ color: '#334155' }}>৳ {m.totalFee.toLocaleString()}</td>
+                <td className="num-col" style={{ color: m.totalFine > 0 ? '#991b1b' : '#94a3b8' }}>
+                  {m.totalFine > 0 ? `৳ ${m.totalFine.toLocaleString()}` : '—'}
+                </td>
+                <td className="num-col" style={{ fontWeight: 400, color: '#065f46' }}>
+                  ৳ {(m.totalFee + m.totalFine).toLocaleString()}
+                </td>
+              </tr>
+            ),
+          };
+        });
+
+        list.push({
+          kind: 'table',
+          id: 'member-monthly',
+          sectionNo: nextSec(),
+          title: t.secMemberMonthlySingle,
+          accentColor: '#065f46',
+          countText: t.membersCount(sortedMembers.length),
+          totalText: `৳ ${computed.totalCollected.toLocaleString()}`,
+          totalColor: '#0f172a',
+          thead: (
+            <thead>
+              <tr>
+                <th style={{ textAlign: 'left' }}>{t.colMemberName}</th>
+                <th style={{ textAlign: 'left', width: '82px' }}>{t.colMemberId}</th>
+                <th style={{ textAlign: 'left', width: '78px' }}>{t.colMonth}</th>
+                <th style={{ textAlign: 'left', width: '92px' }}>{t.colPaidDate}</th>
+                <th className="num-col" style={{ width: '86px' }}>{t.colFeeShort}</th>
+                <th className="num-col" style={{ width: '74px' }}>{t.colFineShort}</th>
+                <th className="num-col" style={{ width: '98px' }}>{t.colCredit}</th>
+              </tr>
+            </thead>
+          ),
+          rows,
+          emptyRow: (
+            <tr>
+              <td colSpan={7} style={{ textAlign: 'center', padding: '1.25rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                {t.emptyMemberMatrix}
+              </td>
+            </tr>
+          ),
+          tfoot:
+            sortedMembers.length > 0 ? (
+              <tfoot>
+                <tr>
+                  <td colSpan={4} style={{ textTransform: reportLang === 'en' ? 'uppercase' : 'none', fontSize: '0.73rem', letterSpacing: reportLang === 'en' ? '0.05em' : '0' }}>
+                    {t.totalCollections}
+                  </td>
+                  <td className="num-col">৳ {computed.totalFeeOnly.toLocaleString()}</td>
+                  <td className="num-col" style={{ color: computed.totalFineOnly > 0 ? '#991b1b' : '#64748b' }}>
+                    {computed.totalFineOnly > 0 ? `৳ ${computed.totalFineOnly.toLocaleString()}` : '—'}
+                  </td>
+                  <td className="num-col" style={{ color: '#065f46' }}>৳ {computed.totalCollected.toLocaleString()}</td>
+                </tr>
+              </tfoot>
+            ) : null,
+        });
+      } else {
+        const showYearCol = computed.isAllYears;
+        const totalCols = showYearCol ? 15 : 14;
+        const rows = computed.memberMatrixRows.map((row, idx) => {
+          const hasNotes = row.notes.length > 0;
+          const rowBg = idx % 2 === 1 ? '#fcfcfd' : '#ffffff';
+          return {
+            key: `mm-${row.key}`,
+            node: (
+              <React.Fragment key={row.key}>
+                <tr style={{ background: rowBg }}>
+                  <td style={{ color: '#0f172a', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderBottom: hasNotes ? 'none' : undefined }}>
+                    {row.name}
+                  </td>
+                  {showYearCol && (
+                    <td style={{ textAlign: 'center', color: '#64748b', fontWeight: 400, borderBottom: hasNotes ? 'none' : undefined }}>{row.year}</td>
+                  )}
+                  {row.months.map((amt, mIdx) => (
+                    <td
+                      key={mIdx}
+                      className="num-col"
+                      style={{ color: amt > 0 ? '#1e293b' : '#cbd5e1', fontWeight: 400, borderBottom: hasNotes ? 'none' : undefined }}
+                    >
+                      {amt > 0 ? amt.toLocaleString() : '—'}
+                    </td>
+                  ))}
+                  <td className="num-col" style={{ color: row.total > 0 ? '#065f46' : '#94a3b8', fontWeight: 400, borderBottom: hasNotes ? 'none' : undefined }}>
+                    ৳ {row.total.toLocaleString()}
+                  </td>
+                </tr>
+                {hasNotes && (
+                  <tr style={{ background: rowBg }}>
+                    <td
+                      colSpan={totalCols}
+                      style={{
+                        paddingTop: '0',
+                        paddingBottom: '0.35rem',
+                        paddingLeft: '0.5rem',
+                        color: '#64748b',
+                        fontSize: '0.62rem',
+                        fontWeight: 400,
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      <span style={{ color: '#065f46' }}>↳ {t.noteLabel}:</span>{' '}
+                      {row.notes.map((n, nIdx) => (
+                        <span key={`${n.month}-${nIdx}`}>
+                          {nIdx > 0 && <span style={{ margin: '0 0.4rem', color: '#cbd5e1' }}>•</span>}
+                          <span style={{ color: '#475569' }}>[{t.monthShort[n.month - 1]}]</span> {n.text}
+                        </span>
+                      ))}
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            ),
+          };
+        });
+
+        list.push({
+          kind: 'table',
+          id: 'member-monthly',
+          sectionNo: nextSec(),
+          title: t.secMemberMonthlyMatrix,
+          accentColor: '#065f46',
+          countText: t.membersCount(computed.memberMatrixRows.length),
+          totalText: `৳ ${computed.totalCollected.toLocaleString()}`,
+          totalColor: '#0f172a',
+          tableClassName: 'matrix-table',
+          thead: (
+            <thead>
+              <tr>
+                <th style={{ textAlign: 'left', width: showYearCol ? '102px' : '122px' }}>{t.colMember}</th>
+                {showYearCol && (
+                  <th style={{ textAlign: 'center', width: '34px' }}>{t.colYear}</th>
+                )}
+                {t.monthShort.map((mLabel, i) => (
+                  <th key={i} className="num-col" style={{ width: showYearCol ? '42px' : '43px' }}>
+                    {mLabel}
+                  </th>
+                ))}
+                <th className="num-col" style={{ width: showYearCol ? '70px' : '72px' }}>{t.colTotal}</th>
+              </tr>
+            </thead>
+          ),
+          rows,
+          emptyRow: (
+            <tr>
+              <td colSpan={showYearCol ? 15 : 14} style={{ textAlign: 'center', padding: '1.25rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                {t.emptyMemberMatrix}
+              </td>
+            </tr>
+          ),
+          tfoot:
+            computed.memberMatrixRows.length > 0 ? (
+              <tfoot>
+                <tr>
+                  <td
+                    colSpan={showYearCol ? 2 : 1}
+                    style={{ textTransform: reportLang === 'en' ? 'uppercase' : 'none', letterSpacing: reportLang === 'en' ? '0.03em' : '0' }}
+                  >
+                    {t.totalMonthlyMatrix}
+                  </td>
+                  {computed.memberMatrixMonthTotals.map((mSum, i) => (
+                    <td key={i} className="num-col" style={{ color: mSum > 0 ? '#0f172a' : '#94a3b8' }}>
+                      {mSum > 0 ? mSum.toLocaleString() : '—'}
+                    </td>
+                  ))}
+                  <td className="num-col" style={{ color: '#065f46' }}>
+                    ৳ {computed.totalCollected.toLocaleString()}
+                  </td>
                 </tr>
               </tfoot>
             ) : null,
@@ -1092,7 +1395,14 @@ export default function BankStatementDocument({
           key: `prof-${inv.title}`,
           node: (
             <tr key={inv.title} style={{ background: idx % 2 === 1 ? '#fcfcfd' : '#ffffff' }}>
-              <td style={{ fontWeight: 400, color: '#0f172a' }}>{inv.title}</td>
+              <td style={{ fontWeight: 400, color: '#0f172a' }}>
+                <div>{inv.title}</div>
+                {inv.notes && inv.notes.length > 0 && (
+                  <div style={{ fontSize: '0.67rem', color: '#64748b', marginTop: '0.15rem', lineHeight: 1.3 }}>
+                    {t.noteLabel}: {inv.notes.join(' • ')}
+                  </div>
+                )}
+              </td>
               <td style={{ textAlign: 'center', color: '#64748b' }}>{inv.count}</td>
               <td className="num-col" style={{ fontWeight: 400, color: '#065f46' }}>+ ৳ {inv.amount.toLocaleString()}</td>
             </tr>
@@ -1135,8 +1445,8 @@ export default function BankStatementDocument({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', fontSize: '0.79rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
                 <span>{t.recCollections}</span>
-                <span style={{ fontWeight: 600, color: filters.income ? '#0f172a' : '#94a3b8' }}>
-                  {filters.income ? `৳ ${computed.totalCollected.toLocaleString()}` : t.excluded}
+                <span style={{ fontWeight: 600, color: (filters.income || filters.memberMonthly) ? '#0f172a' : '#94a3b8' }}>
+                  {(filters.income || filters.memberMonthly) ? `৳ ${computed.totalCollected.toLocaleString()}` : t.excluded}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
@@ -1443,7 +1753,7 @@ export default function BankStatementDocument({
         <div>
           <div style={{ fontSize: '0.6rem', fontWeight: 700, color: '#64748b', textTransform: reportLang === 'en' ? 'uppercase' : 'none', letterSpacing: reportLang === 'en' ? '0.07em' : '0' }}>{t.scopeLabel}</div>
           <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#0f172a', marginTop: '0.12rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {computed.activeScopeNames.length === 6 ? t.allCategories : t.ofCategories(computed.activeScopeNames.length)}
+            {computed.activeScopeNames.length === 7 ? t.allCategories : t.ofCategories(computed.activeScopeNames.length)}
           </div>
         </div>
       </div>
@@ -1579,7 +1889,7 @@ export default function BankStatementDocument({
           ) : (
             <div key={b.id}>
               <div data-measure-sechead={b.id}>{renderSectionHeader(b, false)}</div>
-              <table>
+              <table className={b.tableClassName}>
                 <thead data-measure-thead={b.id}>
                   {(b.thead as React.ReactElement<any>)?.props?.children}
                 </thead>
@@ -1671,7 +1981,7 @@ export default function BankStatementDocument({
                   return (
                     <div key={item.id} style={{ marginBottom: isLastOnPage ? 0 : `${SECTION_GAP_PX}px` }}>
                       {renderSectionHeader(schedule, isContinuation)}
-                      <table>
+                      <table className={schedule.tableClassName}>
                         {schedule.thead}
                         <tbody>
                           {isEmpty
