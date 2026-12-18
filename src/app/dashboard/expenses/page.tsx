@@ -4,6 +4,7 @@ import { Plus, Receipt, Edit2, Trash2, X, Upload, FileText, AlertTriangle, Searc
 import { uploadFileAction } from '@/app/actions/uploadAction';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
+import InvoiceModal, { InvoiceData, makeInvoiceNo } from '@/components/InvoiceModal';
 
 export default function ExpensesPage() {
   const { hasPermission } = useAuth();
@@ -20,6 +21,29 @@ export default function ExpensesPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceData | null>(null);
+
+  const openExpenseInvoice = (exp: any) => {
+    setActiveInvoice({
+      kind: 'EXPENSE',
+      invoiceNo: makeInvoiceNo('VCH-EXP', exp.id, exp.date),
+      date: exp.date || new Date(),
+      status: 'PAID',
+      partyTitle: exp.category || 'Operational Expense',
+      partySubtitle: exp.description?.trim() ? exp.description.trim() : undefined,
+      metaCategory: exp.category,
+      items: [
+        {
+          label: exp.description?.trim() || `${exp.category} Expense`,
+          sublabel: exp.category,
+          amount: Number(exp.amount) || 0,
+        },
+      ],
+      totalAmount: Number(exp.amount) || 0,
+      isOutflow: true,
+      partySignLabel: { en: 'Receiver / Payee', bn: 'প্রাপক / স্বাক্ষর' },
+    });
+  };
 
   // Forms
   const [addForm, setAddForm] = useState({ category: 'Events', amount: 0, description: '', date: new Date().toISOString().split('T')[0] });
@@ -108,6 +132,7 @@ export default function ExpensesPage() {
       setAddForm({ category: 'Events', amount: 0, description: '', date: new Date().toISOString().split('T')[0] });
       setAddFile(null);
       await fetchExpenses();
+      openExpenseInvoice(data);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -275,6 +300,14 @@ export default function ExpensesPage() {
                     <td style={{ fontWeight: 600, color: 'var(--danger)' }}>- ৳ {expense.amount}</td>
                     <td>
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <button 
+                          className="btn btn-outline" 
+                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)' }} 
+                          onClick={() => openExpenseInvoice(expense)}
+                          title="Generate / Download Voucher"
+                        >
+                          <FileText size={14} />
+                        </button>
                         {expense.receiptUrl && (
                           <button 
                             className="btn btn-outline" 
@@ -361,7 +394,15 @@ export default function ExpensesPage() {
                   </div>
 
                   {/* Actions */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button 
+                      className="btn btn-outline" 
+                      style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', height: 32, display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)' }} 
+                      onClick={() => openExpenseInvoice(expense)}
+                      title="Generate / Download Voucher"
+                    >
+                      <FileText size={14} /> Voucher
+                    </button>
                     {expense.receiptUrl && (
                       <button 
                         className="btn btn-outline" 
@@ -587,6 +628,7 @@ export default function ExpensesPage() {
           </div>
         </div>
       )}
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </div>
   );
 }

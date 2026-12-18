@@ -139,4 +139,10 @@ model Income {
   updatedAt   DateTime @updatedAt
 }
 
+model AppSetting {
+  key       String   @id
+  value     String?
+  updatedAt DateTime @updatedAt
+}
+
 

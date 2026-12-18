@@ -1,9 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { TrendingUp, Plus, ArrowUpRight, ArrowDownRight, Edit2, X, Trash2, FileText, Upload, DollarSign, Bell, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { TrendingUp, Plus, ArrowUpRight, ArrowDownRight, Edit2, X, Trash2, FileText, Upload, DollarSign, Bell, ArrowUp, ArrowDown, ArrowUpDown, Receipt } from 'lucide-react';
 import { uploadFileAction } from '@/app/actions/uploadAction';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
+import InvoiceModal, { InvoiceData, makeInvoiceNo } from '@/components/InvoiceModal';
 
 export default function InvestmentsPage() {
   const { hasPermission } = useAuth();
@@ -19,6 +20,42 @@ export default function InvestmentsPage() {
   const [showManageModal, setShowManageModal] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceData | null>(null);
+
+  const openInvestmentInvoice = (inv: any) => {
+    const memos: { label: string; value: string }[] = [];
+    if (Number(inv.profit) > 0) memos.push({ label: 'Total Profit Earned', value: `+ ৳ ${Number(inv.profit).toLocaleString('en-IN')}` });
+    if (Number(inv.refund) > 0) memos.push({ label: 'Principal Refunded', value: `৳ ${Number(inv.refund).toLocaleString('en-IN')}` });
+    if (inv.closeDate) memos.push({ label: 'Closed On', value: formatDate(inv.closeDate) });
+
+    const statusMap: Record<string, InvoiceData['status']> = {
+      RUNNING: 'RUNNING',
+      COMPLETED: 'COMPLETED',
+      CLOSED: 'CLOSED',
+    };
+
+    setActiveInvoice({
+      kind: 'INVESTMENT',
+      invoiceNo: makeInvoiceNo('VCH-INV', inv.id, inv.date),
+      date: inv.date || new Date(),
+      status: statusMap[inv.status] || 'DISBURSED',
+      partyTitle: inv.title,
+      partySubtitle: inv.contactName || undefined,
+      partyExtra: [inv.contactPhone, inv.contactEmail].filter(Boolean).join(' • ') || undefined,
+      metaCategory: inv.type || 'Other Investment',
+      items: [
+        {
+          label: `Capital Investment — ${inv.title}`,
+          sublabel: inv.type || 'Other Investment',
+          amount: Number(inv.amount) || 0,
+        },
+      ],
+      totalAmount: Number(inv.amount) || 0,
+      isOutflow: true,
+      memos: memos.length > 0 ? memos : undefined,
+      partySignLabel: { en: 'Investee / Recipient', bn: 'বিনিয়োগ গ্রহীতা' },
+    });
+  };
 
   // Forms
   const [addForm, setAddForm] = useState({ 
@@ -191,6 +228,7 @@ export default function InvestmentsPage() {
       setAddForm({ title: '', type: 'Other Investment', amount: 0, date: new Date().toISOString().split('T')[0], profitPeriod: 'NONE', contactName: '', contactPhone: '', contactEmail: '', extraFields: [] });
       setAddFile(null);
       await fetchInvestments();
+      openInvestmentInvoice(data);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -557,7 +595,7 @@ export default function InvestmentsPage() {
                         </div>
                       )}
                     </td>
-                    <td style={{ width: '160px', whiteSpace: 'nowrap' }}>
+                    <td style={{ width: '200px', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center', justifyContent: 'flex-start' }}>
                         {/* Bell Slot: always 32px wide so edit and delete stay aligned */}
                         <div style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -581,6 +619,14 @@ export default function InvestmentsPage() {
                           })()}
                         </div>
 
+                        <button 
+                          className="btn btn-outline" 
+                          style={{ width: '32px', height: '32px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px', color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)', flexShrink: 0 }} 
+                          onClick={() => openInvestmentInvoice(inv)}
+                          title="Generate / Download Invoice"
+                        >
+                          <Receipt size={14} />
+                        </button>
                         {inv.documentUrl && (
                           <button 
                             className="btn btn-outline" 
@@ -701,7 +747,7 @@ export default function InvestmentsPage() {
                   </div>
 
                   {/* Footer & Actions */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     {(() => {
                       const showBell = inv.status === 'RUNNING';
                       if (!showBell) return null;
@@ -722,6 +768,14 @@ export default function InvestmentsPage() {
                         </div>
                       );
                     })()}
+                    <button 
+                      className="btn btn-outline" 
+                      style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', height: 32, display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)' }} 
+                      onClick={() => openInvestmentInvoice(inv)}
+                      title="Generate / Download Invoice"
+                    >
+                      <Receipt size={14} /> Invoice
+                    </button>
                     {inv.documentUrl && (
                       <button 
                         className="btn btn-outline" 
@@ -1129,6 +1183,7 @@ export default function InvestmentsPage() {
           </div>
         </div>
       )}
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </div>
   );
 }

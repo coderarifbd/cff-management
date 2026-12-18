@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
-import { Download, Upload, ShieldAlert, Database, CheckCircle2, AlertTriangle, FileJson } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, Upload, ShieldAlert, Database, CheckCircle2, AlertTriangle, FileJson, PenTool } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import SignatureEditorModal, { getInvoiceSignature, SavedSignature } from '@/components/SignatureEditorModal';
 
 export default function SettingsPage() {
   const { hasPermission } = useAuth();
@@ -12,6 +13,12 @@ export default function SettingsPage() {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const [sigData, setSigData] = useState<SavedSignature>({ signature: null, signerName: null });
+  const [showSigEditor, setShowSigEditor] = useState(false);
+
+  useEffect(() => {
+    getInvoiceSignature().then(setSigData);
+  }, []);
 
   const handleExport = async () => {
     setLoading(true);
@@ -140,7 +147,56 @@ export default function SettingsPage() {
       </div>
 
       <div style={{ display: 'grid', gap: '2rem' }}>
-        
+        {/* Digital Signature Card */}
+        <div className="card" style={{ padding: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ background: 'rgba(16, 185, 129, 0.1)', color: 'var(--primary)', padding: '0.75rem', borderRadius: '12px' }}>
+                <PenTool size={22} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0 }}>Invoice Digital Signature</h3>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                  Saved signature automatically appears under Prepared By on all invoices &amp; vouchers.
+                </p>
+              </div>
+            </div>
+            {canEdit && (
+              <button className="btn btn-primary" onClick={() => setShowSigEditor(true)}>
+                <PenTool size={15} /> {sigData.signature ? 'Change Signature' : 'Add Signature'}
+              </button>
+            )}
+          </div>
+
+          <div style={{
+            background: sigData.signature ? '#ffffff' : 'rgba(255,255,255,0.02)',
+            border: sigData.signature ? '1px solid #cbd5e1' : '1px dashed var(--border)',
+            borderRadius: '10px',
+            padding: '1.25rem',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: '100px',
+          }}>
+            {sigData.signature ? (
+              <>
+                <img src={sigData.signature} alt="Saved digital signature" style={{ maxHeight: '56px', maxWidth: '220px', objectFit: 'contain' }} />
+                <div style={{ width: '200px', borderTop: '1px solid #94a3b8', marginTop: '0.35rem', paddingTop: '0.25rem', textAlign: 'center' }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a' }}>{sigData.signerName || 'Prepared By'}</div>
+                  <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                    {sigData.signerName ? 'Prepared By • Treasurer / Accountant' : 'Treasurer / Accountant'}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                No digital signature configured yet. Draw one or upload an image to enable auto-signing.
+              </span>
+            )}
+          </div>
+        </div>
+
         {/* Backup Card */}
         <div className="card" style={{ padding: '2rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -265,6 +321,17 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      <SignatureEditorModal
+        open={showSigEditor}
+        initialSignature={sigData.signature}
+        initialSignerName={sigData.signerName}
+        onClose={() => setShowSigEditor(false)}
+        onSaved={(saved) => {
+          setSigData(saved);
+          setMessage({ type: 'success', text: saved.signature ? 'Digital signature saved successfully!' : 'Digital signature removed.' });
+        }}
+      />
 
       <style jsx>{`
         @keyframes fadeIn {

@@ -1,8 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, X, Wallet, AlertTriangle, Search } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Wallet, AlertTriangle, Search, Receipt } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
+import InvoiceModal, { InvoiceData, makeInvoiceNo } from '@/components/InvoiceModal';
 
 export default function IncomesPage() {
   const { hasPermission } = useAuth();
@@ -18,6 +19,30 @@ export default function IncomesPage() {
   const [showManageModal, setShowManageModal] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceData | null>(null);
+
+  const openIncomeInvoice = (inc: any) => {
+    setActiveInvoice({
+      kind: 'OTHER_INCOME',
+      invoiceNo: makeInvoiceNo('RCP-INC', inc.id, inc.date),
+      date: inc.date || new Date(),
+      status: 'RECEIVED',
+      partyTitle: inc.title || inc.category || 'Other Income',
+      partySubtitle: inc.category,
+      metaCategory: inc.category,
+      items: [
+        {
+          label: inc.title || `${inc.category} Income`,
+          sublabel: inc.description?.trim() || inc.category,
+          amount: Number(inc.amount) || 0,
+        },
+      ],
+      totalAmount: Number(inc.amount) || 0,
+      isOutflow: false,
+      note: inc.description?.trim() || undefined,
+      partySignLabel: { en: 'Donor / Source', bn: 'দাতা / প্রদানকারী' },
+    });
+  };
 
   // Forms
   const [addForm, setAddForm] = useState({ title: '', category: 'Donation', amount: 0, description: '', date: new Date().toISOString().split('T')[0] });
@@ -89,6 +114,7 @@ export default function IncomesPage() {
       setShowAddModal(false);
       setAddForm({ title: '', category: 'Donation', amount: 0, description: '', date: new Date().toISOString().split('T')[0] });
       await fetchIncomes();
+      openIncomeInvoice(data);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -240,6 +266,14 @@ export default function IncomesPage() {
                     <td style={{ fontWeight: 600, color: 'var(--success)' }}>+ ৳ {income.amount}</td>
                     <td>
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <button
+                          className="btn btn-outline"
+                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)' }}
+                          onClick={() => openIncomeInvoice(income)}
+                          title="Generate / Download Receipt"
+                        >
+                          <Receipt size={14} />
+                        </button>
                         {canEdit && (
                           <button className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }} onClick={() => openManageModal(income)} title="Edit">
                             <Edit2 size={14} />
@@ -317,7 +351,15 @@ export default function IncomesPage() {
                   </div>
 
                   {/* Actions */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      className="btn btn-outline"
+                      style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', height: 32, display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)' }}
+                      onClick={() => openIncomeInvoice(income)}
+                      title="Generate / Download Receipt"
+                    >
+                      <Receipt size={14} /> Invoice
+                    </button>
                     {canEdit && (
                       <button className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', height: 32, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }} onClick={() => openManageModal(income)} title="Edit">
                         <Edit2 size={14} /> Edit
@@ -486,6 +528,7 @@ export default function IncomesPage() {
           </div>
         </div>
       )}
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </div>
   );
 }

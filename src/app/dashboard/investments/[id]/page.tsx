@@ -1,10 +1,11 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, FileText, Plus, Printer, TrendingUp, Upload, X, CheckCircle2, Trash2, Eye, Bell } from 'lucide-react';
+import { ArrowLeft, FileText, Plus, Printer, TrendingUp, Upload, X, CheckCircle2, Trash2, Eye, Bell, Receipt } from 'lucide-react';
 import { uploadFileAction } from '@/app/actions/uploadAction';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
+import InvoiceModal, { InvoiceData, makeInvoiceNo } from '@/components/InvoiceModal';
 
 export default function InvestmentDetailsPage() {
   const { id } = useParams();
@@ -24,6 +25,7 @@ export default function InvestmentDetailsPage() {
   
   // Preview State
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceData | null>(null);
 
   // Document Upload State
   const [showDocModal, setShowDocModal] = useState(false);
@@ -68,6 +70,7 @@ export default function InvestmentDetailsPage() {
       setShowProfitForm(false);
       setProfitForm({ amount: 0, note: '', date: new Date().toISOString().split('T')[0] });
       await fetchInvestment(); // Refresh data
+      openProfitInvoice(data);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -185,6 +188,69 @@ export default function InvestmentDetailsPage() {
 
   const overdueCheck = isProfitOverdue(investment);
 
+  const openInvestmentInvoice = () => {
+    const memos: { label: string; value: string }[] = [];
+    if (Number(investment.profit) > 0) memos.push({ label: 'Total Profit Earned', value: `+ ৳ ${Number(investment.profit).toLocaleString('en-IN')}` });
+    if (Number(investment.refund) > 0) memos.push({ label: 'Principal Refunded', value: `৳ ${Number(investment.refund).toLocaleString('en-IN')}` });
+    if (investment.closeDate) memos.push({ label: 'Closed On', value: formatDate(investment.closeDate) });
+
+    const statusMap: Record<string, InvoiceData['status']> = {
+      RUNNING: 'RUNNING',
+      COMPLETED: 'COMPLETED',
+      CLOSED: 'CLOSED',
+    };
+
+    setActiveInvoice({
+      kind: 'INVESTMENT',
+      invoiceNo: makeInvoiceNo('VCH-INV', investment.id, investment.date),
+      date: investment.date || new Date(),
+      status: statusMap[investment.status] || 'DISBURSED',
+      partyTitle: investment.title,
+      partySubtitle: investment.contactName || undefined,
+      partyExtra: [investment.contactPhone, investment.contactEmail].filter(Boolean).join(' • ') || undefined,
+      metaCategory: investment.type || 'Other Investment',
+      items: [
+        {
+          label: `Capital Investment — ${investment.title}`,
+          sublabel: investment.type || 'Other Investment',
+          amount: Number(investment.amount) || 0,
+        },
+      ],
+      totalAmount: Number(investment.amount) || 0,
+      isOutflow: true,
+      memos: memos.length > 0 ? memos : undefined,
+      partySignLabel: { en: 'Investee / Recipient', bn: 'বিনিয়োগ গ্রহীতা' },
+    });
+  };
+
+  const openProfitInvoice = (p: any) => {
+    if (!investment) return;
+    setActiveInvoice({
+      kind: 'INVESTMENT_PROFIT',
+      invoiceNo: makeInvoiceNo('RCP-PRF', p.id, p.date),
+      date: p.date || new Date(),
+      status: 'RECEIVED',
+      partyTitle: investment.title,
+      partySubtitle: investment.contactName || undefined,
+      partyExtra: [investment.contactPhone, investment.contactEmail].filter(Boolean).join(' • ') || undefined,
+      metaCategory: investment.type || 'Other Investment',
+      items: [
+        {
+          label: `Investment Profit — ${investment.title}`,
+          sublabel: p.note?.trim() || 'Profit payout received',
+          amount: Number(p.amount) || 0,
+        },
+      ],
+      totalAmount: Number(p.amount) || 0,
+      isOutflow: false,
+      note: p.note?.trim() || undefined,
+      memos: [
+        { label: 'Original Capital', value: `৳ ${Number(investment.amount).toLocaleString('en-IN')}` },
+      ],
+      partySignLabel: { en: 'Authorized / Payer', bn: 'প্রদানকারী / প্রতিনিধি' },
+    });
+  };
+
   return (
     <div className="print-container">
       {/* Header Actions (Hidden when printing) */}
@@ -192,9 +258,14 @@ export default function InvestmentDetailsPage() {
         <button className="btn btn-outline" onClick={() => router.push('/dashboard/investments')}>
           <ArrowLeft size={18} style={{ marginRight: '0.5rem' }} /> Back to Investments
         </button>
-        <button className="btn btn-primary" onClick={() => window.print()}>
-          <Printer size={18} style={{ marginRight: '0.5rem' }} /> Print / Download PDF
-        </button>
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <button className="btn btn-outline" onClick={openInvestmentInvoice} style={{ color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)' }}>
+            <Receipt size={16} /> Voucher / Invoice
+          </button>
+          <button className="btn btn-primary" onClick={() => window.print()}>
+            <Printer size={18} style={{ marginRight: '0.5rem' }} /> Print / Download PDF
+          </button>
+        </div>
       </div>
 
       {overdueCheck.overdue && (
@@ -379,17 +450,28 @@ export default function InvestmentDetailsPage() {
                   <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.8rem' }}>Date</th>
                   <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.8rem' }}>Amount</th>
                   <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.8rem' }}>Note</th>
+                  <th className="no-print" style={{ padding: '0.65rem 0.75rem', fontSize: '0.8rem', textAlign: 'right' }}>Receipt</th>
                 </tr>
               </thead>
               <tbody>
                 {(!investment.profits || investment.profits.length === 0) ? (
-                  <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem', fontSize: '0.875rem' }}>No profit recorded yet.</td></tr>
+                  <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem', fontSize: '0.875rem' }}>No profit recorded yet.</td></tr>
                 ) : (
                   investment.profits.map((p: any) => (
                     <tr key={p.id}>
                       <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.85rem' }}>{formatDate(p.date)}</td>
                       <td style={{ padding: '0.65rem 0.75rem', color: 'var(--success)', fontWeight: 600, fontSize: '0.85rem' }}>+ ৳ {p.amount.toLocaleString()}</td>
                       <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{p.note || '-'}</td>
+                      <td className="no-print" style={{ padding: '0.65rem 0.75rem', textAlign: 'right' }}>
+                        <button
+                          className="btn btn-outline"
+                          style={{ width: '30px', height: '30px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '7px', color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.3)' }}
+                          onClick={() => openProfitInvoice(p)}
+                          title="Generate Profit Receipt"
+                        >
+                          <Receipt size={13} />
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -529,10 +611,11 @@ export default function InvestmentDetailsPage() {
           body * {
             visibility: hidden;
           }
-          .print-container, .print-container * {
+          body:not(.printing-invoice) .print-container,
+          body:not(.printing-invoice) .print-container * {
             visibility: visible;
           }
-          .print-container {
+          body:not(.printing-invoice) .print-container {
             position: absolute;
             left: 0;
             top: 0;
@@ -548,6 +631,7 @@ export default function InvestmentDetailsPage() {
           }
         }
       `}} />
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </div>
   );
 }

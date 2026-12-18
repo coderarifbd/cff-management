@@ -775,5 +775,38 @@ tr:hover td {
     page-break-after: auto;
     break-after: auto;
   }
+
+  /* Scoped printing for Invoice / Receipt / Voucher Modal */
+  body.printing-invoice * {
+    visibility: hidden !important;
+  }
+
+  body.printing-invoice .invoice-modal-backdrop {
+    visibility: visible !important;
+    position: fixed !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 12mm !important;
+    overflow: visible !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    z-index: 99999 !important;
+  }
+
+  body.printing-invoice #cff-invoice-sheet,
+  body.printing-invoice #cff-invoice-sheet * {
+    visibility: visible !important;
+  }
+
+  body.printing-invoice #cff-invoice-sheet {
+    width: 100% !important;
+    max-width: 186mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 auto !important;
+  }
 }
 

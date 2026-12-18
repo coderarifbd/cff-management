@@ -1,8 +1,9 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
-import { Search, AlertCircle, CheckCircle, Plus, Copy, X, Edit2, Filter, Trash2, AlertTriangle, Calendar, Wallet, DollarSign, ArrowRight, User, Activity } from 'lucide-react';
+import { Search, AlertCircle, CheckCircle, Plus, Copy, X, Edit2, Filter, Trash2, AlertTriangle, Calendar, Wallet, DollarSign, ArrowRight, User, Activity, Receipt } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
+import InvoiceModal, { InvoiceData, makeInvoiceNo } from '@/components/InvoiceModal';
 
 export default function PaymentsPage() {
   const { hasPermission } = useAuth();
@@ -19,6 +20,7 @@ export default function PaymentsPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceData | null>(null);
 
   // Filters
   const currentMonth = new Date().getMonth() + 1;
@@ -107,10 +109,46 @@ export default function PaymentsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isPaid: true, paidAt: defaultPaidAt })
       });
-      if (res.ok) await fetchPayments(true);
+      if (res.ok) {
+        if (paymentToMark) {
+          openPaymentInvoice({ ...paymentToMark, isPaid: true, paidAt: defaultPaidAt });
+        }
+        await fetchPayments(true);
+      }
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const openPaymentInvoice = (payment: any) => {
+    const memberObj = payment.user || members.find(m => m.id === payment.userId);
+    const items = [
+      {
+        label: `Monthly Membership Fee (${monthNames[(payment.month || 1) - 1]} ${payment.year})`,
+        amount: Number(payment.amount || 0),
+      },
+    ];
+    if (Number(payment.fine || 0) > 0) {
+      items.push({
+        label: 'Late Payment Fine',
+        amount: Number(payment.fine),
+      });
+    }
+    const txDate = payment.paidAt || payment.createdAt || new Date().toISOString();
+    setActiveInvoice({
+      kind: 'MEMBER_PAYMENT',
+      invoiceNo: makeInvoiceNo('RCP-PAY', payment.id, txDate),
+      date: txDate,
+      status: payment.isPaid ? 'PAID' : 'DUE',
+      partyTitle: memberObj?.name || 'Member',
+      partySubtitle: memberObj?.memberNo ? `Member ID: ${memberObj.memberNo}` : undefined,
+      partyExtra: memberObj?.phone || undefined,
+      metaPeriod: `${monthNames[(payment.month || 1) - 1]} ${payment.year}`,
+      items,
+      totalAmount: Number(payment.amount || 0) + Number(payment.fine || 0),
+      note: payment.notes || undefined,
+      partySignLabel: { en: 'Member / Payer', bn: 'সদস্য / প্রদানকারী' },
+    });
   };
 
   const handleAddPayment = async (e: React.FormEvent) => {
@@ -129,6 +167,10 @@ export default function PaymentsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setShowAddModal(false);
+      if (data && data.isPaid) {
+        const memberObj = members.find(m => m.id === (data.userId || addForm.userId));
+        openPaymentInvoice({ ...data, user: data.user || memberObj });
+      }
       await fetchPayments(true);
     } catch (err: any) {
       setError(err.message);
@@ -513,6 +555,14 @@ export default function PaymentsPage() {
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', alignItems: 'center' }}>
+                        <button
+                          className="btn btn-outline"
+                          style={{ width: 32, height: 32, padding: 0, color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.25)' }}
+                          onClick={() => openPaymentInvoice(payment)}
+                          title="View / Download Invoice"
+                        >
+                          <Receipt size={14} />
+                        </button>
                         {canEdit && (
                           <button className="btn btn-outline" style={{ width: 32, height: 32, padding: 0 }} onClick={() => openEditModal(payment)} title="Edit Record">
                             <Edit2 size={14} />
@@ -627,6 +677,14 @@ export default function PaymentsPage() {
                   </div>
 
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <button
+                      className="btn btn-outline"
+                      style={{ width: 32, height: 32, padding: 0, color: 'var(--primary-light)', borderColor: 'rgba(16, 185, 129, 0.25)' }}
+                      onClick={() => openPaymentInvoice(payment)}
+                      title="View / Download Invoice"
+                    >
+                      <Receipt size={14} />
+                    </button>
                     {canEdit && (
                       <button className="btn btn-outline" style={{ width: 32, height: 32, padding: 0 }} onClick={() => openEditModal(payment)} title="Edit Record">
                         <Edit2 size={14} />
@@ -963,6 +1021,7 @@ export default function PaymentsPage() {
           </div>
         </div>
       )}
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </div>
   );
 }
