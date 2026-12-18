@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Printer, X, RefreshCw, CheckCircle2, Clock, Image as ImageIcon, PenTool } from 'lucide-react';
+import { Download, Printer, X, RefreshCw, Image as ImageIcon, PenTool } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { formatDate } from '@/lib/utils';
@@ -42,41 +42,46 @@ const INV_LABELS = {
   en: {
     orgSubtitle: 'Community Welfare & Mutual Investment Fund',
     titles: {
-      MEMBER_PAYMENT: 'PAYMENT RECEIPT',
-      INVESTMENT: 'INVESTMENT VOUCHER',
-      INVESTMENT_PROFIT: 'PROFIT RECEIPT',
-      EXPENSE: 'EXPENSE VOUCHER',
-      OTHER_INCOME: 'INCOME RECEIPT',
+      MEMBER_PAYMENT: 'Payment Receipt',
+      INVESTMENT: 'Investment Voucher',
+      INVESTMENT_PROFIT: 'Profit Receipt',
+      EXPENSE: 'Expense Voucher',
+      OTHER_INCOME: 'Income Receipt',
     },
     partyHeading: {
-      MEMBER_PAYMENT: 'Received From (Member)',
+      MEMBER_PAYMENT: 'Received From',
       INVESTMENT: 'Investment Project / Party',
-      INVESTMENT_PROFIT: 'Received From (Project)',
+      INVESTMENT_PROFIT: 'Received From',
       EXPENSE: 'Paid For / Expense Head',
       OTHER_INCOME: 'Received From / Source',
     },
     statusText: {
-      PAID: 'PAID',
-      DUE: 'DUE',
-      CONFIRMED: 'CONFIRMED',
-      DISBURSED: 'DISBURSED',
-      RECEIVED: 'RECEIVED',
-      COMPLETED: 'COMPLETED',
-      RUNNING: 'RUNNING',
-      CLOSED: 'CLOSED',
+      PAID: 'Paid',
+      DUE: 'Due',
+      CONFIRMED: 'Confirmed',
+      DISBURSED: 'Disbursed',
+      RECEIVED: 'Received',
+      COMPLETED: 'Completed',
+      RUNNING: 'Running',
+      CLOSED: 'Closed',
     },
-    detailsHeading: 'Voucher Details',
-    invoiceNo: 'Invoice No',
+    detailsHeading: 'Document Details',
+    invoiceNo: 'Reference No',
     txDate: 'Date',
     issuedDate: 'Issued On',
-    category: 'Category / Type',
-    period: 'Billing Period',
+    category: 'Category',
+    period: 'Period',
     colSl: '#',
-    colDesc: 'Description / Particulars',
+    colDesc: 'Description',
     colAmount: 'Amount (BDT)',
     totalLabel: 'Total Amount',
-    inWords: 'In Words',
-    noteLabel: 'Note / Remarks',
+    amountLabel: {
+      inflow: 'Amount Received',
+      outflow: 'Amount Disbursed',
+      due: 'Amount Due',
+    },
+    inWords: 'In words',
+    noteLabel: 'Note',
     preparedBy: 'Prepared By',
     preparedRole: 'Treasurer / Accountant',
     defaultPartySign: 'Authorized / Recipient',
@@ -120,13 +125,18 @@ const INV_LABELS = {
     colDesc: 'বিবরণ',
     colAmount: 'পরিমাণ (৳)',
     totalLabel: 'সর্বমোট পরিমাণ',
+    amountLabel: {
+      inflow: 'মোট গৃহীত',
+      outflow: 'মোট প্রদান',
+      due: 'মোট বকেয়া',
+    },
     inWords: 'কথায়',
     noteLabel: 'নোট / মন্তব্য',
     preparedBy: 'প্রস্তুতকারী',
     preparedRole: 'কোষাধ্যক্ষ / হিসাবরক্ষক',
     defaultPartySign: 'প্রাপক / অনুমোদনকারী',
     defaultPartyRole: 'স্বাক্ষর ও তারিখ',
-    footer: 'চাকালমুয়া ফ্রেন্ডস ফেডারেশন (CFF)  •  সিস্টেম-জেনারেটেড অফিশিয়াল রশিদ  •  সিল ছাড়াই বৈধ',
+    footer: 'চাকালমুয়া ফ্রেন্ডস ফেডারেশন (CFF)  •  সিস্টেম-জেনারেটেড অফিশিয়াল রশিদ  •  সিল ছাড়াই বৈধ',
     takaOnly: 'টাকা মাত্র',
   },
 } as const;
@@ -135,7 +145,9 @@ export function makeInvoiceNo(prefix: string, id?: string, dateVal?: string | Da
   const d = dateVal ? new Date(dateVal) : new Date();
   const validD = isNaN(d.getTime()) ? new Date() : d;
   const ym = `${validD.getFullYear()}${String(validD.getMonth() + 1).padStart(2, '0')}`;
-  const suffix = id ? id.replace(/[^a-zA-Z0-9]/g, '').slice(-5).toUpperCase() : String(Math.floor(10000 + Math.random() * 90000));
+  const suffix = id
+    ? id.replace(/[^a-zA-Z0-9]/g, '').slice(-5).toUpperCase()
+    : String(Math.floor(10000 + Math.random() * 90000));
   return `${prefix}-${ym}-${suffix}`;
 }
 
@@ -143,8 +155,10 @@ function numberToWordsEn(num: number): string {
   const n = Math.round(Math.abs(num));
   if (n === 0) return 'Zero';
 
-  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+  ];
   const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
   const twoDigits = (x: number): string => {
@@ -168,15 +182,250 @@ function numberToWordsEn(num: number): string {
   return parts.join(' ');
 }
 
+function formatMoney(val: number): string {
+  return (Number(val) || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+interface InvoiceSheetProps {
+  invoice: InvoiceData;
+  lang: 'en' | 'bn';
+  sigData: SavedSignature;
+  mode: 'preview' | 'export';
+}
+
+const InvoiceSheet = React.forwardRef<HTMLDivElement, InvoiceSheetProps>(
+  ({ invoice, lang, sigData, mode }, ref) => {
+    const t = INV_LABELS[lang];
+    const isOutflow = invoice.isOutflow ?? invoice.kind === 'EXPENSE';
+    const isDue = invoice.status === 'DUE';
+    const isExport = mode === 'export';
+
+    // Refined, restrained institutional palette
+    const accent = isDue
+      ? { bar: '#d97706', dot: '#d97706', pillBg: '#fffbeb', pillBorder: '#fde68a', text: '#b45309' }
+      : isOutflow
+        ? { bar: '#be123c', dot: '#be123c', pillBg: '#fff1f2', pillBorder: '#fecdd3', text: '#9f1239' }
+        : { bar: '#059669', dot: '#059669', pillBg: '#ecfdf5', pillBorder: '#a7f3d0', text: '#047857' };
+
+    const amountHeading = isDue
+      ? t.amountLabel.due
+      : isOutflow
+        ? t.amountLabel.outflow
+        : t.amountLabel.inflow;
+
+    return (
+      <div
+        ref={ref}
+        id={isExport ? undefined : 'cff-invoice-sheet'}
+        className={`inv-sheet ${isExport ? 'inv-sheet-export' : 'inv-sheet-preview'} ${lang === 'bn' ? 'lang-bn' : ''}`}
+        onClick={isExport ? undefined : (e) => e.stopPropagation()}
+        style={
+          isExport
+            ? { width: '720px', minWidth: '720px', maxWidth: '720px' }
+            : undefined
+        }
+      >
+        {/* Subtle Top Accent Bar */}
+        <div style={{ height: '4px', background: accent.bar, width: '100%' }} />
+
+        <div className="inv-body">
+          {/* Header Masthead */}
+          <div className="inv-masthead">
+            <div className="inv-brand">
+              <img
+                src="/cff-logo.png"
+                alt="CFF Logo"
+                crossOrigin="anonymous"
+                className="inv-logo"
+              />
+              <div>
+                <div className="inv-org-bn">চাকালমুয়া ফ্রেন্ডস ফেডারেশন</div>
+                <div className="inv-org-en">Chakalmua Friends Federation</div>
+                <div className="inv-org-sub">{t.orgSubtitle}</div>
+              </div>
+            </div>
+
+            <div className="inv-doc-head">
+              <div className="inv-doc-title">{t.titles[invoice.kind]}</div>
+              <div className="inv-doc-no">{invoice.invoiceNo}</div>
+              <div
+                className="inv-status-pill"
+                style={{
+                  background: accent.pillBg,
+                  borderColor: accent.pillBorder,
+                  color: accent.text,
+                }}
+              >
+                <span
+                  style={{
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '50%',
+                    background: accent.dot,
+                    display: 'inline-block',
+                    flexShrink: 0,
+                  }}
+                />
+                {t.statusText[invoice.status]}
+              </div>
+            </div>
+          </div>
+
+          {/* Clean 2-Column Metadata Card */}
+          <div className="inv-meta-card">
+            <div className="inv-meta-party">
+              <div className="inv-micro-label">{t.partyHeading[invoice.kind]}</div>
+              <div className="inv-party-name">{invoice.partyTitle}</div>
+              {invoice.partySubtitle && (
+                <div className="inv-party-sub">{invoice.partySubtitle}</div>
+              )}
+              {invoice.partyExtra && (
+                <div className="inv-party-extra">{invoice.partyExtra}</div>
+              )}
+            </div>
+
+            <div className="inv-meta-details">
+              <div className="inv-micro-label">{t.detailsHeading}</div>
+              <div className="inv-detail-grid">
+                <span className="inv-detail-k">{t.txDate}</span>
+                <span className="inv-detail-v">{formatDate(invoice.date)}</span>
+
+                {invoice.metaPeriod && (
+                  <>
+                    <span className="inv-detail-k">{t.period}</span>
+                    <span className="inv-detail-v">{invoice.metaPeriod}</span>
+                  </>
+                )}
+
+                {invoice.metaCategory && (
+                  <>
+                    <span className="inv-detail-k">{t.category}</span>
+                    <span className="inv-detail-v">{invoice.metaCategory}</span>
+                  </>
+                )}
+
+                <span className="inv-detail-k">{t.issuedDate}</span>
+                <span className="inv-detail-v inv-muted">{formatDate(new Date())}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Airy Modern Line Items Table */}
+          <div className="inv-table-wrap">
+            <table className="inv-table">
+              <thead>
+                <tr>
+                  <th className="inv-col-sl">{t.colSl}</th>
+                  <th className="inv-col-desc">{t.colDesc}</th>
+                  <th className="inv-col-amt">{t.colAmount}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoice.items.map((item, idx) => (
+                  <tr key={idx}>
+                    <td className="inv-col-sl inv-muted">{String(idx + 1).padStart(2, '0')}</td>
+                    <td className="inv-col-desc">
+                      <div className="inv-item-title">{item.label}</div>
+                      {item.sublabel && <div className="inv-item-sub">{item.sublabel}</div>}
+                    </td>
+                    <td className="inv-col-amt inv-num">৳ {formatMoney(item.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Summary Row: Optional Memos (left) + Total Callout (right) */}
+          <div className="inv-summary-row">
+            <div className="inv-summary-left">
+              {invoice.memos && invoice.memos.length > 0 && (
+                <div className="inv-memos">
+                  {invoice.memos.map((m, i) => (
+                    <div key={i} className="inv-memo-item">
+                      <span className="inv-memo-k">{m.label}</span>
+                      <span className="inv-memo-v inv-num">{m.value}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="inv-words">
+                <span className="inv-words-k">{t.inWords}:</span>{' '}
+                <span className="inv-words-v">
+                  {numberToWordsEn(invoice.totalAmount)} {t.takaOnly}
+                </span>
+              </div>
+            </div>
+
+            <div className="inv-total-box" style={{ background: accent.pillBg, borderColor: accent.pillBorder }}>
+              <div className="inv-total-label" style={{ color: accent.text }}>{amountHeading}</div>
+              <div className="inv-total-val inv-num" style={{ color: '#0f172a' }}>
+                {isOutflow ? '− ' : ''}৳ {formatMoney(invoice.totalAmount)}
+              </div>
+            </div>
+          </div>
+
+          {/* Optional Note */}
+          {invoice.note && invoice.note.trim() && (
+            <div className="inv-note" style={{ borderLeftColor: accent.bar }}>
+              <span className="inv-note-label">{t.noteLabel}:</span>{' '}
+              <span>{invoice.note.trim()}</span>
+            </div>
+          )}
+
+          {/* Signatures */}
+          <div className="inv-signatures">
+            <div className="inv-sign-col">
+              <div className="inv-sign-slot">
+                {sigData.signature && (
+                  <img
+                    src={sigData.signature}
+                    alt="Authorized Signature"
+                    style={{ maxHeight: '46px', maxWidth: '185px', objectFit: 'contain', display: 'block' }}
+                  />
+                )}
+              </div>
+              <div className="inv-sign-line">
+                <div className="inv-sign-name">{sigData.signerName || t.preparedBy}</div>
+                <div className="inv-sign-role">
+                  {sigData.signerName ? `${t.preparedBy} · ${t.preparedRole}` : t.preparedRole}
+                </div>
+              </div>
+            </div>
+
+            <div className="inv-sign-col">
+              <div className="inv-sign-slot" />
+              <div className="inv-sign-line">
+                <div className="inv-sign-name">
+                  {invoice.partySignLabel ? invoice.partySignLabel[lang] : t.defaultPartySign}
+                </div>
+                <div className="inv-sign-role">{t.defaultPartyRole}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Minimal Footer */}
+          <div className="inv-footer">{t.footer}</div>
+        </div>
+      </div>
+    );
+  }
+);
+InvoiceSheet.displayName = 'InvoiceSheet';
+
 interface InvoiceModalProps {
   invoice: InvoiceData | null;
   onClose: () => void;
 }
 
+const EXPORT_WIDTH_PX = 720;
+
 export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
   const { hasPermission } = useAuth();
   const canEditSignature = hasPermission('settings', 'EDIT');
-  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const exportRef = useRef<HTMLDivElement | null>(null);
   const [lang, setLang] = useState<'en' | 'bn'>('en');
   const [downloading, setDownloading] = useState<'pdf' | 'png' | null>(null);
   const [sigData, setSigData] = useState<SavedSignature>({ signature: null, signerName: null });
@@ -195,40 +444,48 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
 
   if (!invoice) return null;
 
-  const t = INV_LABELS[lang];
-  const isOutflow = invoice.isOutflow ?? (invoice.kind === 'EXPENSE');
-  const isDue = invoice.status === 'DUE';
-  const accentColor = isDue ? '#b45309' : isOutflow ? '#991b1b' : '#064e3b';
-  const accentBg = isDue ? '#fffbeb' : isOutflow ? '#fef2f2' : '#f0fdf4';
-  const accentBorder = isDue ? '#fde68a' : isOutflow ? '#fecaca' : '#bbf7d0';
-  const accentText = isDue ? '#92400e' : isOutflow ? '#991b1b' : '#065f46';
-
-  const captureSheetCanvas = async () => {
-    const el = sheetRef.current;
+  const captureExportCanvas = async () => {
+    const el = exportRef.current;
     if (!el) return null;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      await document.fonts.ready;
+    }
     return html2canvas(el, {
       scale: 2.5,
       useCORS: true,
       backgroundColor: '#ffffff',
-      width: el.offsetWidth,
-      height: el.offsetHeight,
+      width: EXPORT_WIDTH_PX,
+      height: el.scrollHeight,
+      windowWidth: 1280,
+      scrollX: 0,
+      scrollY: 0,
     });
   };
 
   const handleDownloadPdf = async () => {
     setDownloading('pdf');
     try {
-      const canvas = await captureSheetCanvas();
+      const canvas = await captureExportCanvas();
       if (!canvas) return;
 
       const doc = new jsPDF('p', 'mm', 'a4');
       const pageW = doc.internal.pageSize.getWidth(); // 210mm
+      const pageH = doc.internal.pageSize.getHeight(); // 297mm
       const margin = 12;
-      const imgW = pageW - margin * 2;
-      const imgH = (canvas.height * imgW) / canvas.width;
-      const imgData = canvas.toDataURL('image/png');
+      const maxW = pageW - margin * 2;
+      const maxH = pageH - margin * 2;
 
-      doc.addImage(imgData, 'PNG', margin, 14, imgW, imgH);
+      let imgW = maxW;
+      let imgH = (canvas.height * imgW) / canvas.width;
+      if (imgH > maxH) {
+        const ratio = maxH / imgH;
+        imgH = maxH;
+        imgW = imgW * ratio;
+      }
+
+      const x = (pageW - imgW) / 2;
+      const imgData = canvas.toDataURL('image/png');
+      doc.addImage(imgData, 'PNG', x, margin, imgW, imgH);
       doc.save(`${invoice.invoiceNo}.pdf`);
     } catch (err) {
       console.error(err);
@@ -241,7 +498,7 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
   const handleDownloadImage = async () => {
     setDownloading('png');
     try {
-      const canvas = await captureSheetCanvas();
+      const canvas = await captureExportCanvas();
       if (!canvas) return;
 
       const link = document.createElement('a');
@@ -270,100 +527,45 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(6, 10, 20, 0.85)',
-        backdropFilter: 'blur(8px)',
+        background: 'rgba(6, 10, 20, 0.86)',
+        backdropFilter: 'blur(10px)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'flex-start',
         zIndex: 200,
-        padding: '1.5rem 1rem',
+        padding: '1.25rem 0.85rem',
         overflowY: 'auto',
       }}
       onClick={onClose}
     >
       {/* Floating Control Toolbar */}
       <div
-        className="no-print"
+        className="inv-toolbar no-print"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '660px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.65rem',
-          marginBottom: '0.85rem',
-          padding: '0.65rem 1rem',
-          background: '#111827',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          borderRadius: '12px',
-          boxShadow: '0 10px 25px rgba(0, 0, 0, 0.4)',
-          flexShrink: 0,
-        }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-          <span style={{
-            fontSize: '0.72rem',
-            fontWeight: 600,
-            color: '#34d399',
-            background: 'rgba(16, 185, 129, 0.12)',
-            border: '1px solid rgba(16, 185, 129, 0.25)',
-            padding: '0.2rem 0.55rem',
-            borderRadius: '999px',
-          }}>
-            {invoice.invoiceNo}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+        <div className="inv-toolbar-left">
+          <span className="inv-toolbar-badge">{invoice.invoiceNo}</span>
           {/* EN / BN Toggle */}
-          <div style={{
-            display: 'inline-flex',
-            padding: '2px',
-            borderRadius: '8px',
-            background: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            height: '34px',
-            alignItems: 'center',
-          }}>
+          <div className="inv-lang-toggle">
             <button
               type="button"
               onClick={() => setLang('en')}
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: lang === 'en' ? 600 : 400,
-                padding: '0 0.55rem',
-                height: '28px',
-                borderRadius: '6px',
-                border: 'none',
-                cursor: 'pointer',
-                background: lang === 'en' ? 'var(--primary)' : 'transparent',
-                color: lang === 'en' ? '#0b0f19' : 'var(--text-muted)',
-              }}
+              className={lang === 'en' ? 'active' : ''}
             >
               EN
             </button>
             <button
               type="button"
               onClick={() => setLang('bn')}
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: lang === 'bn' ? 600 : 400,
-                padding: '0 0.55rem',
-                height: '28px',
-                borderRadius: '6px',
-                border: 'none',
-                cursor: 'pointer',
-                background: lang === 'bn' ? 'var(--primary)' : 'transparent',
-                color: lang === 'bn' ? '#0b0f19' : 'var(--text-muted)',
-              }}
+              className={lang === 'bn' ? 'active' : ''}
             >
               বাংলা
             </button>
           </div>
+        </div>
 
+        <div className="inv-toolbar-actions">
           {canEditSignature && (
             <button
               type="button"
@@ -371,8 +573,8 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
               onClick={() => setShowSigEditor(true)}
               style={{
                 height: '34px',
-                fontSize: '0.78rem',
-                padding: '0 0.7rem',
+                fontSize: '0.76rem',
+                padding: '0 0.65rem',
                 color: sigData.signature ? 'var(--primary-light)' : 'var(--text-main)',
                 borderColor: sigData.signature ? 'rgba(16, 185, 129, 0.35)' : undefined,
               }}
@@ -385,17 +587,18 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
             type="button"
             className="btn btn-outline"
             onClick={handlePrint}
-            style={{ height: '34px', fontSize: '0.78rem', padding: '0 0.75rem' }}
+            style={{ height: '34px', fontSize: '0.76rem', padding: '0 0.65rem' }}
+            title="Print Invoice"
           >
-            <Printer size={14} /> Print
+            <Printer size={14} /> <span className="inv-btn-label">Print</span>
           </button>
           <button
             type="button"
             className="btn btn-outline"
             onClick={handleDownloadImage}
             disabled={downloading !== null}
-            style={{ height: '34px', fontSize: '0.78rem', padding: '0 0.75rem' }}
-            title="Download as PNG Image"
+            style={{ height: '34px', fontSize: '0.76rem', padding: '0 0.7rem' }}
+            title="Download as PNG Image (Fixed Standard Format)"
           >
             {downloading === 'png' ? <RefreshCw size={14} className="animate-spin" /> : <ImageIcon size={14} />}
             Image
@@ -405,8 +608,8 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
             className="btn btn-primary"
             onClick={handleDownloadPdf}
             disabled={downloading !== null}
-            style={{ height: '34px', fontSize: '0.78rem', padding: '0 0.85rem' }}
-            title="Download as PDF"
+            style={{ height: '34px', fontSize: '0.76rem', padding: '0 0.8rem' }}
+            title="Download as A4 PDF (Fixed Standard Format)"
           >
             {downloading === 'pdf' ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
             PDF
@@ -423,273 +626,34 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
         </div>
       </div>
 
-      {/* Crisp Printable Invoice Sheet */}
+      {/* Responsive Visible Preview Sheet */}
+      <InvoiceSheet
+        invoice={invoice}
+        lang={lang}
+        sigData={sigData}
+        mode="preview"
+      />
+
+      {/* Dedicated Off-Screen Fixed-Width Sheet for Identical Mobile & PC Downloads */}
       <div
-        id="cff-invoice-sheet"
-        ref={sheetRef}
-        className={`bank-statement ${lang === 'bn' ? 'lang-bn' : ''}`}
-        onClick={(e) => e.stopPropagation()}
+        className="no-print"
+        aria-hidden="true"
         style={{
-          width: '100%',
-          maxWidth: '660px',
-          background: '#ffffff',
-          color: '#0f172a',
-          borderRadius: '4px',
-          border: '1px solid #e2e8f0',
-          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.5)',
-          overflow: 'hidden',
-          flexShrink: 0,
+          position: 'fixed',
+          left: '-10000px',
+          top: 0,
+          width: `${EXPORT_WIDTH_PX}px`,
+          pointerEvents: 'none',
+          zIndex: -1,
         }}
       >
-        {/* Top Accent Rule */}
-        <div style={{ height: '4px', background: accentColor }} />
-
-        <div style={{ padding: '2rem 2.25rem 1.75rem' }}>
-          {/* Header Masthead */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: '1.25rem',
-            flexWrap: 'wrap',
-            paddingBottom: '1.25rem',
-            borderBottom: '1.5px solid #0f172a',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <img
-                src="/cff-logo.png"
-                alt="CFF Logo"
-                crossOrigin="anonymous"
-                style={{ width: '50px', height: '50px', objectFit: 'contain', flexShrink: 0 }}
-              />
-              <div>
-                <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.2 }}>
-                  চাকালমুয়া ফ্রেন্ডস ফেডারেশন
-                </div>
-                <div style={{ fontSize: '0.64rem', fontWeight: 700, color: '#475569', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: '0.18rem' }}>
-                  Chakalmua Friends Federation
-                </div>
-                <div style={{ fontSize: '0.66rem', color: '#94a3b8', marginTop: '0.08rem' }}>
-                  {t.orgSubtitle}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ textAlign: 'right' }}>
-              <div style={{
-                fontSize: '0.98rem',
-                fontWeight: 800,
-                color: '#0f172a',
-                letterSpacing: lang === 'en' ? '0.08em' : '0',
-                textTransform: lang === 'en' ? 'uppercase' : 'none',
-              }}>
-                {t.titles[invoice.kind]}
-              </div>
-              <div style={{ marginTop: '0.35rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.18rem 0.6rem', borderRadius: '3px', background: accentBg, border: `1px solid ${accentBorder}`, color: accentText, fontSize: '0.66rem', fontWeight: 700, letterSpacing: lang === 'en' ? '0.06em' : '0' }}>
-                {isDue ? <Clock size={11} /> : <CheckCircle2 size={11} />}
-                {t.statusText[invoice.status]}
-              </div>
-            </div>
-          </div>
-
-          {/* 2-Column Metadata */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1.15fr 1fr',
-            gap: '1.5rem',
-            padding: '1.15rem 0',
-            borderBottom: '1px solid #e2e8f0',
-          }}>
-            <div>
-              <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: lang === 'en' ? 'uppercase' : 'none', letterSpacing: lang === 'en' ? '0.07em' : '0', marginBottom: '0.3rem' }}>
-                {t.partyHeading[invoice.kind]}
-              </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 400, color: '#0f172a', lineHeight: 1.3 }}>
-                {invoice.partyTitle}
-              </div>
-              {invoice.partySubtitle && (
-                <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.15rem' }}>
-                  {invoice.partySubtitle}
-                </div>
-              )}
-              {invoice.partyExtra && (
-                <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.12rem' }}>
-                  {invoice.partyExtra}
-                </div>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', fontSize: '0.76rem' }}>
-              <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#64748b', textTransform: lang === 'en' ? 'uppercase' : 'none', letterSpacing: lang === 'en' ? '0.07em' : '0', marginBottom: '0.12rem' }}>
-                {t.detailsHeading}
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <span style={{ color: '#64748b' }}>{t.invoiceNo}:</span>
-                <span style={{ color: '#0f172a', fontWeight: 600, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.72rem' }}>{invoice.invoiceNo}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <span style={{ color: '#64748b' }}>{t.txDate}:</span>
-                <span style={{ color: '#0f172a' }}>{formatDate(invoice.date)}</span>
-              </div>
-              {invoice.metaPeriod && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-                  <span style={{ color: '#64748b' }}>{t.period}:</span>
-                  <span style={{ color: '#0f172a' }}>{invoice.metaPeriod}</span>
-                </div>
-              )}
-              {invoice.metaCategory && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-                  <span style={{ color: '#64748b' }}>{t.category}:</span>
-                  <span style={{ color: '#0f172a' }}>{invoice.metaCategory}</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <span style={{ color: '#64748b' }}>{t.issuedDate}:</span>
-                <span style={{ color: '#64748b' }}>{formatDate(new Date())}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Line Items Table */}
-          <div style={{ marginTop: '1.25rem' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: '44px', textAlign: 'center' }}>{t.colSl}</th>
-                  <th style={{ textAlign: 'left' }}>{t.colDesc}</th>
-                  <th className="num-col" style={{ width: '150px' }}>{t.colAmount}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoice.items.map((item, idx) => (
-                  <tr key={idx} style={{ background: idx % 2 === 1 ? '#fcfcfd' : '#ffffff' }}>
-                    <td style={{ textAlign: 'center', color: '#64748b', fontWeight: 400 }}>{idx + 1}</td>
-                    <td style={{ fontWeight: 400, color: '#0f172a' }}>
-                      <div>{item.label}</div>
-                      {item.sublabel && (
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.12rem' }}>{item.sublabel}</div>
-                      )}
-                    </td>
-                    <td className="num-col" style={{ fontWeight: 400, color: '#0f172a' }}>
-                      ৳ {item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={2} style={{ textAlign: 'right', textTransform: lang === 'en' ? 'uppercase' : 'none', fontSize: '0.74rem', letterSpacing: lang === 'en' ? '0.05em' : '0' }}>
-                    {t.totalLabel}
-                  </td>
-                  <td className="num-col" style={{ fontSize: '0.96rem', color: accentText }}>
-                    {isOutflow ? '- ' : ''}৳ {invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-
-          {/* Amount in Words */}
-          <div style={{
-            marginTop: '0.85rem',
-            padding: '0.5rem 0.75rem',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '3px',
-            fontSize: '0.74rem',
-            color: '#475569',
-          }}>
-            <span style={{ color: '#64748b' }}>{t.inWords}:</span>{' '}
-            <span style={{ color: '#0f172a', fontWeight: 400 }}>
-              {numberToWordsEn(invoice.totalAmount)} {t.takaOnly}
-            </span>
-          </div>
-
-          {/* Optional Memos (e.g. Investment Refund / Profit summary) */}
-          {invoice.memos && invoice.memos.length > 0 && (
-            <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.74rem', color: '#475569', padding: '0 0.25rem' }}>
-              {invoice.memos.map((m, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: '#64748b' }}>{m.label}</span>
-                  <span style={{ color: '#0f172a' }}>{m.value}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Optional Note */}
-          {invoice.note && invoice.note.trim() && (
-            <div style={{
-              marginTop: '0.85rem',
-              padding: '0.55rem 0.75rem',
-              borderLeft: `2px solid ${accentColor}`,
-              background: '#fafafa',
-              fontSize: '0.74rem',
-              color: '#475569',
-            }}>
-              <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#64748b', textTransform: lang === 'en' ? 'uppercase' : 'none', letterSpacing: lang === 'en' ? '0.05em' : '0' }}>
-                {t.noteLabel}:
-              </span>{' '}
-              <span>{invoice.note.trim()}</span>
-            </div>
-          )}
-
-          {/* Signatures */}
-          <div style={{
-            marginTop: '1.75rem',
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '4rem',
-            textAlign: 'center',
-          }}>
-            <div>
-              <div style={{
-                height: '52px',
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                paddingBottom: '4px',
-              }}>
-                {sigData.signature && (
-                  <img
-                    src={sigData.signature}
-                    alt="Authorized Signature"
-                    style={{ maxHeight: '46px', maxWidth: '185px', objectFit: 'contain', display: 'block' }}
-                  />
-                )}
-              </div>
-              <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '0.4rem' }}>
-                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0f172a' }}>
-                  {sigData.signerName || t.preparedBy}
-                </div>
-                <div style={{ fontSize: '0.67rem', color: '#64748b', marginTop: '0.08rem' }}>
-                  {sigData.signerName ? `${t.preparedBy} • ${t.preparedRole}` : t.preparedRole}
-                </div>
-              </div>
-            </div>
-            <div>
-              <div style={{ height: '52px' }} />
-              <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '0.4rem' }}>
-                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0f172a' }}>
-                  {invoice.partySignLabel ? invoice.partySignLabel[lang] : t.defaultPartySign}
-                </div>
-                <div style={{ fontSize: '0.67rem', color: '#64748b', marginTop: '0.08rem' }}>{t.defaultPartyRole}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div style={{
-            marginTop: '1.75rem',
-            paddingTop: '0.65rem',
-            borderTop: '1px solid #e2e8f0',
-            textAlign: 'center',
-            fontSize: '0.65rem',
-            color: '#94a3b8',
-          }}>
-            {t.footer}
-          </div>
-        </div>
+        <InvoiceSheet
+          ref={exportRef}
+          invoice={invoice}
+          lang={lang}
+          sigData={sigData}
+          mode="export"
+        />
       </div>
 
       <SignatureEditorModal

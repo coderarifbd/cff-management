@@ -716,6 +716,623 @@ tr:hover td {
   font-size: 0.64rem !important;
 }
 
+/* ==========================================================================
+   Modern Invoice / Receipt / Voucher Styling
+   - .inv-sheet-preview adapts responsively on mobile screens (<= 600px)
+   - .inv-sheet-export & @media print ALWAYS use the fixed desktop layout
+   ========================================================================== */
+.inv-toolbar {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+  padding: 0.6rem 0.85rem;
+  background: rgba(17, 24, 39, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+
+.inv-toolbar-left,
+.inv-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.inv-toolbar-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.inv-lang-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  height: 32px;
+  align-items: center;
+}
+
+.inv-lang-toggle button {
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0 0.55rem;
+  height: 26px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.inv-lang-toggle button.active {
+  background: var(--primary);
+  color: #0b0f19;
+  font-weight: 600;
+}
+
+.inv-sheet {
+  width: 100%;
+  max-width: 720px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-geist-sans), var(--font-tiro-bangla), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-synthesis-weight: none;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.inv-sheet-preview {
+  border-radius: 12px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+}
+
+.inv-sheet-export {
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.inv-sheet.lang-bn {
+  font-family: var(--font-tiro-bangla), var(--font-geist-sans), 'Inter', system-ui, sans-serif;
+}
+
+.inv-body {
+  padding: 2.35rem 2.6rem 1.85rem;
+}
+
+.inv-masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.inv-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.inv-logo {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.inv-org-bn {
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.inv-org-en {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  margin-top: 0.15rem;
+}
+
+.inv-org-sub {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  margin-top: 0.1rem;
+}
+
+.inv-doc-head {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.inv-doc-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.inv-doc-no {
+  font-size: 0.72rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #64748b;
+  letter-spacing: 0.02em;
+}
+
+.inv-status-pill {
+  margin-top: 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.inv-sheet.lang-bn .inv-status-pill {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.72rem;
+}
+
+/* Soft Metadata Card */
+.inv-meta-card {
+  margin-top: 1.35rem;
+  padding: 1.15rem 1.35rem;
+  background: #f8fafc;
+  border: 1px solid #eef2f6;
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1.5rem;
+}
+
+.inv-micro-label {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.35rem;
+}
+
+.inv-sheet.lang-bn .inv-micro-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.72rem;
+}
+
+.inv-party-name {
+  font-size: 1rem;
+  font-weight: 400;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.inv-party-sub {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 0.15rem;
+}
+
+.inv-party-extra {
+  font-size: 0.73rem;
+  color: #64748b;
+  margin-top: 0.12rem;
+}
+
+.inv-detail-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  font-size: 0.78rem;
+  align-items: baseline;
+}
+
+.inv-detail-k {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.inv-detail-v {
+  color: #0f172a;
+  text-align: right;
+  font-weight: 400;
+}
+
+.inv-muted {
+  color: #64748b !important;
+}
+
+.inv-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Airy Borderless Table */
+.inv-table-wrap {
+  margin-top: 1.5rem;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  background: transparent !important;
+}
+
+.inv-table thead tr {
+  background: transparent !important;
+  border: none !important;
+}
+
+.inv-table th {
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 0.65rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0 0.4rem 0.6rem !important;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid #cbd5e1 !important;
+}
+
+.inv-sheet.lang-bn .inv-table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.74rem !important;
+}
+
+.inv-table td {
+  background: transparent !important;
+  color: #0f172a !important;
+  font-size: 0.86rem !important;
+  font-weight: 400 !important;
+  padding: 0.9rem 0.4rem !important;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  vertical-align: top;
+}
+
+.inv-table tbody tr:hover td {
+  background: transparent !important;
+}
+
+.inv-table tbody tr:last-child td {
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.inv-col-sl {
+  width: 38px;
+  text-align: left !important;
+  font-size: 0.76rem !important;
+}
+
+.inv-col-desc {
+  text-align: left !important;
+}
+
+.inv-col-amt {
+  width: 165px;
+  text-align: right !important;
+}
+
+.inv-item-title {
+  color: #0f172a;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.inv-item-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 0.16rem;
+}
+
+/* Summary Row */
+.inv-summary-row {
+  margin-top: 1.15rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.inv-summary-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.15rem;
+}
+
+.inv-memos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-width: 280px;
+  font-size: 0.76rem;
+}
+
+.inv-memo-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.inv-memo-k {
+  color: #64748b;
+}
+
+.inv-memo-v {
+  color: #334155;
+  font-weight: 400;
+}
+
+.inv-words {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.inv-words-k {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.inv-words-v {
+  color: #334155;
+  font-weight: 400;
+}
+
+.inv-total-box {
+  min-width: 225px;
+  padding: 0.85rem 1.15rem;
+  border-radius: 10px;
+  border: 1px solid;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.inv-total-label {
+  font-size: 0.64rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.inv-sheet.lang-bn .inv-total-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.72rem;
+}
+
+.inv-total-val {
+  font-size: 1.38rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin-top: 0.2rem;
+}
+
+/* Note */
+.inv-note {
+  margin-top: 1.15rem;
+  padding: 0.65rem 0.9rem;
+  border-left: 2.5px solid;
+  background: #f8fafc;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.76rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.inv-note-label {
+  font-weight: 600;
+  color: #334155;
+}
+
+/* Signatures */
+.inv-signatures {
+  margin-top: 2.25rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4.5rem;
+  text-align: center;
+}
+
+.inv-sign-slot {
+  height: 52px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+}
+
+.inv-sign-line {
+  border-top: 1px solid #cbd5e1;
+  padding-top: 0.45rem;
+}
+
+.inv-sign-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.inv-sign-role {
+  font-size: 0.68rem;
+  color: #64748b;
+  margin-top: 0.08rem;
+}
+
+/* Footer */
+.inv-footer {
+  margin-top: 2rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+  font-size: 0.66rem;
+  color: #94a3b8;
+  letter-spacing: 0.01em;
+}
+
+/* Responsive Preview ONLY (never applied to .inv-sheet-export or @media print) */
+@media screen and (max-width: 600px) {
+  .inv-toolbar {
+    padding: 0.55rem 0.65rem;
+    gap: 0.5rem;
+  }
+
+  .inv-toolbar-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .inv-toolbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .inv-btn-label {
+    display: none;
+  }
+
+  .inv-sheet-preview .inv-body {
+    padding: 1.35rem 1.15rem 1.25rem;
+  }
+
+  .inv-sheet-preview .inv-masthead {
+    flex-direction: column;
+    gap: 0.9rem;
+    padding-bottom: 1rem;
+  }
+
+  .inv-sheet-preview .inv-logo {
+    width: 42px;
+    height: 42px;
+  }
+
+  .inv-sheet-preview .inv-org-bn {
+    font-size: 1.02rem;
+  }
+
+  .inv-sheet-preview .inv-org-en {
+    font-size: 0.58rem;
+  }
+
+  .inv-sheet-preview .inv-doc-head {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    gap: 0.35rem;
+  }
+
+  .inv-sheet-preview .inv-doc-title {
+    font-size: 0.98rem;
+  }
+
+  .inv-sheet-preview .inv-doc-no {
+    order: 3;
+    width: 100%;
+  }
+
+  .inv-sheet-preview .inv-status-pill {
+    margin-top: 0;
+  }
+
+  .inv-sheet-preview .inv-meta-card {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 0.95rem 1rem;
+  }
+
+  .inv-sheet-preview .inv-table td {
+    font-size: 0.8rem !important;
+    padding: 0.7rem 0.25rem !important;
+  }
+
+  .inv-sheet-preview .inv-col-sl {
+    width: 26px;
+  }
+
+  .inv-sheet-preview .inv-col-amt {
+    width: 112px;
+  }
+
+  .inv-sheet-preview .inv-summary-row {
+    flex-direction: column-reverse;
+    gap: 0.9rem;
+  }
+
+  .inv-sheet-preview .inv-total-box {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .inv-sheet-preview .inv-total-val {
+    font-size: 1.18rem;
+    margin-top: 0;
+  }
+
+  .inv-sheet-preview .inv-memos {
+    max-width: 100%;
+  }
+
+  .inv-sheet-preview .inv-signatures {
+    gap: 1.5rem;
+    margin-top: 1.75rem;
+  }
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -807,6 +1424,8 @@ tr:hover td {
     border: none !important;
     border-radius: 0 !important;
     margin: 0 auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
 
